@@ -1,0 +1,2319 @@
+﻿<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oscillation de Schuler - Leçon par Tom Sadoven</title>
+<!--
+  ============================================================================
+  L'OSCILLATION DE SCHULER — leçon visuelle interactive
+  Auteur : Tom Sadoven
+  ----------------------------------------------------------------------------
+  Fichier unique, autonome, hors-ligne. Vanilla JS + Canvas 2D. Zéro dépendance.
+  Organisation du code :
+     PARTIE 1  physique   -> constantes, intégrateur RK4, modèles (aucun rendu)
+     PARTIE 2  outils     -> helpers de dessin Canvas
+     PARTIE 3  chapitres  -> un objet par chapitre {init, step, draw, textes}
+     PARTIE 4  interface  -> navigation, curseurs, narrateur, boucle d'animation
+  La machinerie numérique est volontairement invisible pour le lecteur.
+  ----------------------------------------------------------------------------
+  NOTE POLICES : Orbitron et Share Tech Mono sont des polices Google. Les charger
+  imposerait un CDN, incompatible avec « autonome, aucune dépendance externe ».
+  Elles sont donc déclarées en tête de pile CSS (utilisées si présentes sur la
+  machine) avec un repli de même caractère.
+  ============================================================================
+-->
+<style>
+:root{
+  --bg:#070c10; --panel:#101a21; --panel2:#16232b; --line:#243742; --line2:#314855;
+  --cy:#4fe3ea; --am:#ffc061; --gn:#6df2a6; --rd:#ff7a7a; --vi:#c3a0ff;
+  --txt:#e4f0f5; --txt2:#b3c9d3; --dim:#8aa6b2;
+  --ft:'Orbitron','Bahnschrift','DIN Alternate','Segoe UI Semibold',system-ui,sans-serif;
+  --fm:'Share Tech Mono','Consolas','DejaVu Sans Mono','Courier New',monospace;
+  --fb:'Segoe UI',system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);font-family:var(--fb);font-size:15px}
+body{background-image:radial-gradient(1100px 520px at 50% -8%,#0e1e26 0%,transparent 72%);min-height:100vh;
+     display:flex;flex-direction:column}
+h1,h2,h3,.ft{font-family:var(--ft);font-weight:600;letter-spacing:.05em;margin:0}
+
+/* ---------------- entête ---------------- */
+header{border-bottom:1px solid var(--line);padding:12px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+       background:linear-gradient(180deg,#0d171d,#080f13)}
+header h1{font-size:17px;color:var(--cy);text-shadow:0 0 16px rgba(79,227,234,.3)}
+header .by{font-family:var(--fm);font-size:12px;color:var(--dim)}
+.grow{flex:1}
+#dots{display:flex;gap:7px;align-items:center}
+#dots button{width:26px;height:5px;border-radius:3px;background:#22343e;display:block;cursor:pointer;
+  transition:.2s;padding:0;border:none}
+#dots button:hover{background:#3a5766}
+#dots button:focus-visible{outline:2px solid var(--cy);outline-offset:3px}
+#dots button.on{background:var(--cy);box-shadow:0 0 10px rgba(79,227,234,.6)}
+#dots button.done{background:#2f6a72}
+#dots button.annexe{margin-left:16px;background:#33294d}
+#dots button.annexe.on{background:var(--vi);box-shadow:0 0 10px rgba(195,160,255,.6)}
+#dots button.annexe.done{background:#33294d}
+
+/* ---------------- corps ---------------- */
+main{flex:1;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(330px,.95fr);gap:16px;padding:16px 20px;
+     align-items:start;max-width:1560px;width:100%;margin:0 auto}
+@media(max-width:1080px){main{grid-template-columns:1fr}}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+
+/* scène */
+#chapHead{padding:14px 18px 10px}
+#chapNum{font-family:var(--fm);font-size:12px;letter-spacing:.18em;color:var(--am)}
+#chapHard{display:none;margin-left:12px;font-family:var(--fm);font-size:10.5px;letter-spacing:.12em;
+  color:var(--vi);background:rgba(195,160,255,.10);border:1px solid rgba(195,160,255,.35);
+  border-radius:4px;padding:2px 8px;vertical-align:2px}
+#chapHard.on{display:inline-block}
+#chapTitle{font-family:var(--ft);font-size:22px;color:var(--txt);margin-top:5px;line-height:1.25}
+canvas{display:block;width:100%;background:#050a0d;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+#controls{padding:14px 18px}
+.ctl{margin-bottom:14px}
+.ctl:last-child{margin-bottom:0}
+.ctl .lab{display:flex;align-items:baseline;gap:10px;margin-bottom:7px}
+.ctl .lab .n{font-size:14px;color:var(--txt)}
+.ctl .lab .v{margin-left:auto;font-family:var(--fm);font-size:17px;color:var(--cy)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:24px;background:transparent;cursor:pointer;display:block}
+input[type=range]::-webkit-slider-runnable-track{height:6px;background:#22353f;border-radius:3px}
+input[type=range]::-moz-range-track{height:6px;background:#22353f;border-radius:3px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;
+  background:var(--cy);border:3px solid #071319;box-shadow:0 0 12px rgba(79,227,234,.8)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--cy);border:3px solid #071319;
+  box-shadow:0 0 12px rgba(79,227,234,.8)}
+.ends{display:flex;justify-content:space-between;font-family:var(--fm);font-size:11px;color:var(--dim);margin-top:2px}
+button{font-family:var(--fb);font-size:14px;color:var(--txt);background:#1a2a34;border:1px solid var(--line2);
+  border-radius:5px;padding:9px 16px;cursor:pointer;transition:.15s}
+button:hover{border-color:var(--cy);color:var(--cy)}
+button:disabled{opacity:.35;cursor:default}
+button.primary{background:#12333a;border-color:#2c6c74;color:var(--cy)}
+button.rouge{background:#33191d;border-color:#7a3a42;color:var(--rd)}
+button.rouge:hover{background:#3d1e23;border-color:var(--rd);color:var(--rd)}
+button.jaune{background:#332a15;border-color:#7a6430;color:var(--am)}
+button.jaune:hover{background:#3d3219;border-color:var(--am);color:var(--am)}
+button.violet{background:#211a33;border-color:#4a3a70;color:var(--vi)}
+button.violet:hover{background:#2a2140;border-color:var(--vi);color:var(--vi)}
+.btnrow{display:flex;gap:8px}
+.btnrow button{flex:1;padding:8px 4px;font-size:13px}
+
+/* narrateur */
+#narr{position:sticky;top:16px}
+.nblock{padding:15px 18px;border-bottom:1px solid var(--line)}
+.nblock:last-child{border-bottom:none}
+.nh{font-family:var(--ft);font-size:11.5px;letter-spacing:.17em;color:var(--am);margin-bottom:8px}
+.nh.cy{color:var(--cy)} .nh.gn{color:var(--gn)}
+.nblock p{margin:0;font-size:15px;line-height:1.72;color:var(--txt2)}
+.nblock p b,.nblock p strong{color:var(--txt)}
+.nblock p .hl{color:var(--cy)} .nblock p .hlw{color:var(--am)} .nblock p .hlr{color:var(--rd)}
+#nTryBox{background:#132a2c;border-left:3px solid var(--gn)}
+#nTryBox p{color:#cfeee0}
+#nDefBox{background:#141d26}
+#nDefBox p{font-size:13.5px;color:var(--dim)}
+#nDefBox .term{font-family:var(--fm);color:var(--am);letter-spacing:.06em}
+#nRecap{background:#141f2a;border-left:3px solid var(--vi);display:none}
+
+/* navigation */
+#nav{display:flex;gap:12px;align-items:center;padding:14px 20px;border-top:1px solid var(--line);
+     background:#0a1217;position:sticky;bottom:0;z-index:5}
+#navPos{font-family:var(--fm);font-size:13px;color:var(--dim)}
+
+/* bonus */
+#bonus{max-width:1560px;width:100%;margin:0 auto;padding:0 20px 20px}
+#bonusHead{width:100%;text-align:left;display:flex;align-items:center;gap:10px;font-family:var(--ft);font-size:13px;
+  letter-spacing:.12em;color:var(--vi);background:#131a26;border:1px solid #2c2c50;padding:13px 16px;border-radius:6px}
+#bonusHead:hover{border-color:var(--vi)}
+#bonusBody{display:none;margin-top:12px}
+#bonusBody.on{display:block}
+#bonusGrid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(330px,.95fr);gap:16px}
+#bonusText{display:none;grid-template-columns:minmax(0,1.55fr) minmax(330px,.95fr);gap:16px}
+@media(max-width:1080px){#bonusText{grid-template-columns:1fr}}
+/* Mouvement réduit : on calme le défilement, mais on ne fige pas la physique —
+   une leçon dont le sujet est une oscillation ne peut pas s'ouvrir à l'arrêt. */
+@media (prefers-reduced-motion: reduce){ html{ scroll-behavior:auto } }
+#bonusArrow{color:var(--vi)}
+.defb{background:#141d26}
+.defb p{font-size:13.5px;color:var(--dim)}
+.term{font-family:var(--fm);color:var(--am);letter-spacing:.06em}
+@media(max-width:1080px){#bonusGrid{grid-template-columns:1fr}}
+
+/* overlays de fin (quiz, applications) */
+.ov{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;padding:26px;
+    background:rgba(4,8,11,.92);backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .2s}
+.ov.on{opacity:1;pointer-events:auto}
+.ovcard{background:var(--panel);border:1px solid var(--line);border-radius:8px;max-width:900px;width:100%;
+        max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.55)}
+.ovhead{padding:15px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;flex-shrink:0}
+.ovtitle{font-family:var(--ft);font-size:13px;letter-spacing:.16em;color:var(--vi)}
+.ovclose{margin-left:auto;padding:5px 11px}
+.ovbody{padding:6px 0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.ovbody::-webkit-scrollbar{width:8px}.ovbody::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
+/* quiz */
+.qz{padding:16px 20px;border-bottom:1px solid var(--line)}
+.qzn{font-family:var(--fm);font-size:11px;letter-spacing:.14em;color:var(--dim)}
+.qzq{font-size:15px;margin:6px 0 11px;color:var(--txt)}
+.qzo{display:block;width:100%;text-align:left;margin-bottom:7px;font-size:14px}
+.qzo.ok{background:#12332a;border-color:var(--gn);color:var(--gn)}
+.qzo.no{background:#33191d;border-color:var(--rd);color:var(--rd)}
+.qzf{display:none;font-size:13.5px;color:var(--txt2);line-height:1.65;padding:9px 13px;margin-top:6px;
+     border-left:2px solid var(--vi);background:#141f2a}
+.qzf.on{display:block}
+.qzs{padding:16px 20px;text-align:center;font-family:var(--fm);font-size:16px;color:var(--cy)}
+.qzvf{display:flex;gap:10px}
+.qzvf .qzo{flex:1;text-align:center;margin-bottom:0}
+.qzrow{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.qzi{font-family:var(--fm);font-size:15px;color:var(--txt);background:#16232b;border:1px solid var(--line2);
+     border-radius:5px;padding:9px 12px;width:130px}
+.qzi:focus{outline:none;border-color:var(--cy)}
+.qzi.ok{border-color:var(--gn);color:var(--gn)} .qzi.no{border-color:var(--rd);color:var(--rd)}
+.qzu{font-family:var(--fm);font-size:13.5px;color:var(--dim)}
+.feq{font-family:var(--fm);font-size:18px;color:var(--cy);text-align:center;margin:14px 0;
+     letter-spacing:.02em;line-height:1.5}
+.qzh{display:block;margin-top:7px;font-family:var(--fm);font-size:12.5px;color:var(--dim);
+     border-left:2px solid var(--line2);padding-left:10px}
+.qzval{margin-bottom:0;width:auto;padding:9px 20px}
+footer{border-top:1px solid var(--line);padding:16px 20px;color:var(--dim);font-size:13px;
+       display:flex;gap:18px;flex-wrap:wrap;font-family:var(--fm)}
+footer b{color:var(--txt2)}
+kbd{border:1px solid var(--line2);background:#16232b;border-radius:4px;padding:1px 6px;font-size:12px;color:var(--dim)}
+
+/* formule annotée du chapitre 3 */
+#formula{padding:16px 18px;border-top:1px solid var(--line);display:none}
+.fline{font-family:var(--fm);font-size:26px;color:var(--txt);text-align:center;letter-spacing:.02em;line-height:1.5}
+.fline .R{color:var(--cy)} .fline .G{color:var(--am)} .fline .T{color:var(--gn)}
+.fnote{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--dim)}
+.fnote span b{font-family:var(--fm)}
+.fnote .R b{color:var(--cy)} .fnote .G b{color:var(--am)} .fnote .T b{color:var(--gn)}
+#fsub{text-align:center;font-family:var(--fm);font-size:17px;color:var(--txt2);margin-top:14px;
+      padding-top:12px;border-top:1px dashed var(--line)}
+#fwin{text-align:center;margin-top:12px;font-size:14px;color:var(--gn);display:none}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>L'OSCILLATION DE SCHULER</h1>
+  <span class="by">Tom Sadoven</span>
+  <div class="grow"></div>
+  <div id="dots"></div>
+</header>
+
+<main>
+  <!-- ============ SCÈNE ============ -->
+  <div class="card">
+    <div id="chapHead">
+      <div><span id="chapNum">CHAPITRE 1</span><span id="chapHard">ANNEXE — NIVEAU PLUS EXIGEANT</span></div>
+      <div id="chapTitle">—</div>
+    </div>
+    <canvas id="cv" role="img" aria-label="Animation du chapitre">Votre navigateur n'affiche pas
+      l'élément canvas : les animations de cette leçon ne peuvent pas s'afficher, mais tous les textes
+      explicatifs restent lisibles.</canvas>
+    <!-- Les contrôles précèdent la formule : ce qui est manipulable doit rester
+         atteignable sans faire défiler la page en arrivant sur un chapitre. -->
+    <div id="controls"></div>
+    <div id="formula">
+      <div class="fline" id="f1">T = 2π √( <span class="R">ℓ</span> / <span class="G">g</span> )</div>
+      <div class="fnote">
+        <span class="R"><b>ℓ</b> = longueur du pendule</span>
+        <span class="G" id="fg"><b>g</b> = pesanteur = 9,81 m/s²</span>
+        <span class="T"><b>T</b> = durée d'un aller-retour</span>
+      </div>
+      <div id="fsub">—</div>
+      <div id="fwin">✔ ℓ = R = rayon de la Terre &nbsp;⟶&nbsp; T = 2π √(R/g) = <b>84,4 minutes</b></div>
+    </div>
+  </div>
+
+  <!-- ============ NARRATEUR ============ -->
+  <div class="card" id="narr">
+    <div class="nblock"><div class="nh cy">CE QUE TU VOIS</div><p id="nVois"></p></div>
+    <div class="nblock"><div class="nh">CE QUE ÇA SIGNIFIE</div><p id="nSig"></p></div>
+    <div class="nblock" id="nTryBox"><div class="nh gn">ESSAIE DE…</div><p id="nTry"></p></div>
+    <div class="nblock" id="nDefBox"><p id="nDef"></p></div>
+    <div class="nblock" id="nRecap"><div class="nh" style="color:var(--vi)">À RETENIR</div><p id="nRecapT"></p></div>
+  </div>
+</main>
+
+<div id="nav">
+  <button id="bPrev">◀ Précédent</button>
+  <span id="navPos">1 / 5</span>
+  <div class="grow"></div>
+  <button id="bNext" class="primary">Suivant ▶</button>
+  <button id="bAnnexe" class="violet" style="display:none">Annexe — la Terre tourne ▶</button>
+  <button id="bAppli" class="rouge" style="display:none">Lien SNLE</button>
+  <button id="bQuiz" class="jaune" style="display:none">Quiz</button>
+  <button id="bRestart" class="primary" style="display:none">↺ Revenir au début</button>
+</div>
+
+<!-- ============ BONUS ============ -->
+<div id="bonus">
+  <button id="bonusHead"><span id="bonusArrow">▸</span><span id="bonusTitle">POUR ALLER PLUS LOIN</span><span style="margin-left:auto;font-family:var(--fm);font-size:11px;color:var(--dim)">optionnel</span></button>
+  <div id="bonusBody">
+    <!-- Bonus « texte » : contenu propre à chaque chapitre (chapitres 1 à 4) -->
+    <div id="bonusText">
+      <div class="card" id="bonusMain"></div>
+      <div class="card" id="bonusAside"></div>
+    </div>
+    <!-- Bonus « animé » : réservé au chapitre 5, dont il est la suite directe -->
+    <div id="bonusGrid">
+      <div class="card">
+        <canvas id="cvB" role="img" aria-label="Graphique du bonus">Votre navigateur n'affiche pas
+          l'élément canvas : le graphique de ce bonus ne peut pas s'afficher.</canvas>
+        <div id="controls2" style="padding:14px 18px"></div>
+      </div>
+      <!-- Colonne de droite remplie par le chapitre : il y a désormais deux bonus animés. -->
+      <div class="card" id="bonusSide"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ============ OVERLAYS DE FIN ============ -->
+<div class="ov" id="ovAppli"><div class="ovcard">
+  <div class="ovhead"><span class="ovtitle" style="color:var(--rd)">LIEN SNLE</span>
+    <button class="ovclose" data-close="ovAppli">✕ Fermer</button></div>
+  <div class="ovbody">
+    <div class="nblock"><div class="nh cy">DANS TOUTE CENTRALE INERTIELLE</div>
+      <p>Une centrale inertielle calcule la position d'un porteur en intégrant deux fois ce que mesurent ses
+      accéléromètres. Pour cela il lui faut, à chaque instant, savoir où est la verticale — sinon elle prend
+      un morceau de gravité pour une accélération, et l'erreur grandit à toute vitesse. <b>Toutes</b> les
+      centrales, d'avion, de missile ou de navire, sont accordées sur Schuler pour cette raison.</p></div>
+    <div class="nblock"><div class="nh">EN PLONGÉE, SUR UN SNLE</div>
+      <p>C'est le cas le plus exigeant. Un sous-marin nucléaire lanceur d'engins reste des semaines en
+      plongée : ni GPS, ni point astronomique, ni amer. Il navigue <span class="hl">uniquement à l'inertie</span>.</p>
+      <p style="margin-top:12px">L'accord de Schuler garantit que l'erreur de verticale ne diverge pas : elle
+      se replie en une oscillation lente de 84,4 minutes. Il ne subsiste que la lente dérive des gyroscopes,
+      corrigée de loin en loin par un <b>recalage</b>. Sans cet accord, la solution deviendrait inexploitable
+      en quelques minutes, et le sous-marin ne saurait plus où il est.</p></div>
+    <div class="nblock"><div class="nh gn">LE LIEN AVEC L'EFFET SAGNAC</div>
+      <p>Les gyrolasers qui alimentent la boucle mesurent la rotation grâce à l'effet Sagnac. Les deux idées
+      se complètent exactement : <b>Sagnac fournit la mesure</b>, <b>Schuler garantit qu'elle reste
+      exploitable dans la durée</b>. L'une sans l'autre ne suffit pas.</p></div>
+    <div class="nblock"><div class="nh">LES TROIS HORLOGES D'UNE CENTRALE</div>
+      <p>Le tableau complet, une fois les six chapitres parcourus :</p>
+      <p style="margin-top:10px"><b>84,4 minutes</b> — l'oscillation de Schuler. <span class="hl">Bornée.</span><br>
+      <b>≈ 32 heures à Brest</b> — la précession de Foucault, 23,93 h / sin λ. <span class="hl">Bornée.</span><br>
+      <b>La rampe des gyroscopes</b> — lente, régulière. <span class="hlr">Non bornée.</span></p>
+      <p style="margin-top:12px">Les deux premières se contentent d'exister : elles ne feront jamais perdre
+      le sous-marin. Seule la troisième oblige à recaler, et c'est elle qui fixe la durée pendant laquelle
+      une centrale reste utilisable sans aide extérieure.</p></div>
+    <div class="nblock defb"><p><span class="term">RECALAGE</span> — remise à jour ponctuelle de la position
+      calculée à partir d'un repère extérieur, quand l'occasion se présente. Entre deux recalages, tout repose
+      sur la qualité des capteurs et sur l'accord de Schuler.</p></div>
+  </div>
+</div></div>
+
+<div class="ov" id="ovQuiz"><div class="ovcard">
+  <div class="ovhead"><span class="ovtitle" style="color:var(--am)">QUIZ — AS-TU TOUT SUIVI ?</span>
+    <button class="ovclose" data-close="ovQuiz">✕ Fermer</button></div>
+  <div class="ovbody" id="quizBody"></div>
+</div></div>
+
+<footer>
+  <div><em style="font-style:normal;color:var(--cy)">Oscillation de Schuler</em> · par Tom Sadoven</div>
+</footer>
+
+<script>
+"use strict";
+
+/* ===========================================================================
+   PARTIE 1 — PHYSIQUE   (aucun accès au DOM dans cette partie)
+   =========================================================================== */
+
+const P = {
+  R : 6.371e6,   // rayon terrestre moyen [m]
+  G : 9.81       // pesanteur [m/s^2]
+};
+P.OMEGA = Math.sqrt(P.G / P.R);          // pulsation de Schuler [rad/s]
+P.TS    = 2 * Math.PI / P.OMEGA;         // periode de Schuler   [s]  = 5063,4 s
+P.TSMIN = P.TS / 60;                     //                      [min] = 84,39 min
+P.OMROT = 7.292115e-5;                   // rotation sidérale de la Terre [rad/s]
+P.JSID  = 2 * Math.PI / P.OMROT;         // jour sidéral [s] = 86 164 s = 23,93 h
+
+const DEG = 180 / Math.PI;
+
+/* Corps célestes — sert au chapitre 3 : la période de Schuler est une propriété
+   du corps, pas de l'instrument. T = 2π√(R/g) vaut 84 min sur Terre, ~108 sur la Lune. */
+const BODIES = {
+  terre: {nom:'Terre', R:6.371e6, G:9.81,  col:'#4fe3ea'},
+  lune : {nom:'Lune',  R:1.737e6, G:1.62,  col:'#b9c4cc'},
+  mars : {nom:'Mars',  R:3.390e6, G:3.71,  col:'#ff9a6b'}
+};
+
+/** Intégrateur RK4 générique à pas fixe. f(t, y) -> dy/dt (tableaux). */
+function rk4(y, t, dt, f){
+  const n = y.length, a = f(t, y), b = new Array(n), c = new Array(n), d = new Array(n), tmp = new Array(n);
+  for (let i=0;i<n;i++) tmp[i] = y[i] + dt/2*a[i];
+  const k2 = f(t+dt/2, tmp);
+  for (let i=0;i<n;i++) tmp[i] = y[i] + dt/2*k2[i];
+  const k3 = f(t+dt/2, tmp);
+  for (let i=0;i<n;i++) tmp[i] = y[i] + dt*k3[i];
+  const k4 = f(t+dt, tmp);
+  const out = new Array(n);
+  for (let i=0;i<n;i++) out[i] = y[i] + dt/6*(a[i] + 2*k2[i] + 2*k3[i] + k4[i]);
+  return out;
+}
+
+/**
+ * Pendule ordinaire suspendu à un point qui accélère horizontalement.
+ *   theta'' = -(g/L) sin(theta) - (a/L) cos(theta) - c theta'
+ * Le second terme est la force d'inertie : c'est LUI qui trompe le fil à plomb.
+ * Equilibre : tan(theta) = -a/g.
+ */
+function pendulumStep(st, L, a, dt, damp){
+  const f = (t, y) => [ y[1], -(P.G/L)*Math.sin(y[0]) - (a/L)*Math.cos(y[0]) - damp*y[1] ];
+  let y = [st.th, st.w];
+  const n = 6, h = dt/n;
+  for (let i=0;i<n;i++) y = rk4(y, 0, h, f);
+  st.th = y[0]; st.w = y[1];
+}
+
+/**
+ * Plate-forme inertielle mono-axe : c'est le "pendule de Schuler" réalisé par
+ * l'électronique. phi = inclinaison de la plate-forme (rad), dv = erreur de
+ * vitesse (m/s), V = vitesse vraie du porteur (m/s).
+ *
+ *   dv' = -g * phi                       (l'inclinaison crée une fausse accélération)
+ *   phi' = k*dv + (k - 1/R)*V            (correction de la boucle - correction requise)
+ *
+ * Le gain k = (2π/T_boucle)² / g fixe la "période de boucle".
+ * Si T_boucle = T_S alors k = 1/R : le terme en V disparaît, et l'inclinaison
+ * devient TOTALEMENT insensible au mouvement du porteur. C'est le réglage de Schuler.
+ */
+function loopGain(Tloop){ const w = 2*Math.PI/Tloop; return w*w/P.G; }
+
+function platformStep(y, t, dt, k, Vfun){
+  const f = (tt, s) => [ k*s[1] + (k - 1/P.R)*Vfun(tt),   // phi'
+                         -P.G*s[0] ];                     // dv'
+  return rk4(y, t, dt, f);
+}
+
+/** Boucle accordée + erreur de position : etat [phi, dv, dx]. */
+function schulerStep(y, t, dt){
+  const k = 1/P.R;
+  const f = (tt, s) => [ k*s[1], -P.G*s[0], s[1] ];
+  return rk4(y, t, dt, f);
+}
+
+/* ===========================================================================
+   PARTIE 2 — OUTILS DE DESSIN
+   =========================================================================== */
+const FM = "'Share Tech Mono','Consolas','Courier New',monospace";
+const FT = "'Orbitron','Bahnschrift','Segoe UI Semibold',sans-serif";
+const FB = "'Segoe UI',system-ui,sans-serif";
+
+function txt(g, s, x, y, size, col, align, font, weight){
+  g.font = (weight||'') + ' ' + size + 'px ' + (font || FB);
+  g.fillStyle = col; g.textAlign = align || 'left'; g.textBaseline = 'alphabetic';
+  g.fillText(s, x, y);
+}
+function rrect(g, x, y, w, h, r){
+  g.beginPath();
+  g.moveTo(x+r, y); g.arcTo(x+w, y, x+w, y+h, r); g.arcTo(x+w, y+h, x, y+h, r);
+  g.arcTo(x, y+h, x, y, r); g.arcTo(x, y, x+w, y, r); g.closePath();
+}
+function arrow(g, x1, y1, x2, y2, col, wid){
+  const ang = Math.atan2(y2-y1, x2-x1), hl = 9 + (wid||2)*1.4;
+  g.strokeStyle = col; g.lineWidth = wid || 2; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(x1,y1); g.lineTo(x2 - Math.cos(ang)*hl*0.6, y2 - Math.sin(ang)*hl*0.6); g.stroke();
+  g.fillStyle = col; g.beginPath();
+  g.moveTo(x2, y2);
+  g.lineTo(x2 - hl*Math.cos(ang-0.38), y2 - hl*Math.sin(ang-0.38));
+  g.lineTo(x2 - hl*Math.cos(ang+0.38), y2 - hl*Math.sin(ang+0.38));
+  g.closePath(); g.fill();
+}
+function dash(g, x1, y1, x2, y2, col, pat){
+  g.save(); g.setLineDash(pat || [6,5]); g.strokeStyle = col; g.lineWidth = 1.4;
+  g.beginPath(); g.moveTo(x1,y1); g.lineTo(x2,y2); g.stroke(); g.restore();
+}
+/** Texte qui rétrécit tout seul pour tenir dans `maxW` (écrans étroits). */
+function txtFit(g, s, x, y, size, col, align, font, maxW, weight){
+  let sz = size;
+  const set = () => g.font = (weight||'') + ' ' + sz + 'px ' + (font || FB);
+  set();
+  while (maxW && g.measureText(s).width > maxW && sz > 8){ sz -= 0.5; set(); }
+  g.fillStyle = col; g.textAlign = align || 'left'; g.textBaseline = 'alphabetic';
+  g.fillText(s, x, y);
+}
+/** Petite étiquette encadrée (pour annoter une animation). Rétrécit si besoin. */
+function badge(g, s, x, y, col, size, align, maxW){
+  size = size || 13;
+  g.font = '600 ' + size + 'px ' + FB;
+  while (maxW && g.measureText(s).width + 16 > maxW && size > 9){
+    size -= 0.5; g.font = '600 ' + size + 'px ' + FB;
+  }
+  const w = g.measureText(s).width + 16, h = size + 12;
+  let bx = x - (align === 'center' ? w/2 : (align === 'right' ? w : 0));
+  g.fillStyle = 'rgba(8,16,20,.86)'; rrect(g, bx, y-h+3, w, h, 4); g.fill();
+  g.strokeStyle = col; g.lineWidth = 1; rrect(g, bx+.5, y-h+3.5, w-1, h-1, 4); g.stroke();
+  g.fillStyle = col; g.textAlign = 'left'; g.fillText(s, bx+8, y-4);
+  return w;
+}
+/** Pas de graduation « rond » (1, 2, 5, 10…) couvrant `range` en ~n intervalles. */
+function niceStep(range, n){
+  const raw = range/Math.max(1,n), p = Math.pow(10, Math.floor(Math.log10(raw||1)));
+  for (const k of [1,2,2.5,5,10]) if (p*k >= raw) return p*k;
+  return p*10;
+}
+/** Mer + ciel, décor commun aux chapitres 1, 2 et 4. */
+function drawSea(g, w, h, yLine, t){
+  const sky = g.createLinearGradient(0,0,0,yLine);
+  sky.addColorStop(0,'#071219'); sky.addColorStop(1,'#0c202a');
+  g.fillStyle = sky; g.fillRect(0,0,w,yLine);
+  g.fillStyle = '#071a22'; g.fillRect(0,yLine,w,h-yLine);
+  g.strokeStyle = 'rgba(79,227,234,.30)'; g.lineWidth = 1.6;
+  g.beginPath();
+  for (let x=0; x<=w; x+=6){
+    const y = yLine + Math.sin(x*0.021 + t*1.3)*2.4 + Math.sin(x*0.045 - t*0.8)*1.4;
+    x ? g.lineTo(x,y) : g.moveTo(x,y);
+  }
+  g.stroke();
+  g.strokeStyle = 'rgba(79,227,234,.10)';
+  for (let i=1;i<4;i++){
+    g.beginPath();
+    for (let x=0; x<=w; x+=8){
+      const y = yLine + i*16 + Math.sin(x*0.017 + t*(1+i*0.3))*3;
+      x ? g.lineTo(x,y) : g.moveTo(x,y);
+    }
+    g.stroke();
+  }
+}
+/* ---------------------------------------------------------------------------
+   LE PORTEUR : silhouette de voilier, vectorisee depuis le dessin fourni.
+   Plutot qu'une image matricielle, on stocke le contour sous forme de
+   polygones (7 boucles, ~100 sommets) : quelques centaines d'octets au lieu
+   de plusieurs dizaines de kilo-octets, et un trace net a n'importe quelle
+   taille. Les boucles interieures (creux entre les voiles) sont gerees par
+   la regle de remplissage « evenodd ».
+--------------------------------------------------------------------------- */
+const BOAT = {
+  W  : 253,          // largeur de reference du trace
+  H  : 374,          // hauteur de reference
+  WL : 0.99,         // fraction de la hauteur ou se trouve la flottaison
+  PATH: "109,1 114,2 115,19 203,319 210,323 209,326 206,326 210,343 215,350 227,350 238,361 251,369 254,372 252,375 17,375 11,368 1,351 1,350 26,349 32,338 31,337 23,341 22,333 22,286 32,222 46,174 64,129 108,45 109,1;114,25 118,32 198,304 202,318 200,322 115,322 114,320 114,25;116,44 118,46 141,159 154,208 172,262 198,320 118,320 116,317 116,44;106,54 108,55 108,70 88,135 83,158 80,184 79,222 83,268 89,301 91,305 100,300 105,303 108,308 107,328 92,318 87,310 79,272 75,233 76,177 82,130 93,82 106,54;106,78 108,78 107,303 104,297 99,272 93,211 95,147 106,78;85,316 88,316 103,328 108,333 107,336 91,337 83,341 77,347 69,350 29,348 33,339 43,331 61,323 85,316;115,326 201,326 205,329 210,348 208,350 191,350 175,347 169,342 165,336 115,336 114,334 115,326",
+  loops: null
+};
+BOAT.ratio = BOAT.W/BOAT.H;
+BOAT.loops = BOAT.PATH.split(';').map(l => l.split(' ').map(p => p.split(',').map(Number)));
+
+/**
+ * Dessine le voilier : `cx` = milieu de la coque, `ySea` = ligne de flottaison,
+ * `wid` = largeur voulue a l'ecran. La mature ne sort jamais du cadre.
+ */
+function boatBox(ySea, wid){
+  let hgt = wid/BOAT.ratio;
+  if (ySea - hgt*BOAT.WL < 10){          // jamais de mâture hors cadre
+    hgt = (ySea - 10)/BOAT.WL; wid = hgt*BOAT.ratio;
+  }
+  return {wid:wid, hgt:hgt};
+}
+function drawBoat(g, cx, ySea, wid){
+  const b = boatBox(ySea, wid); wid = b.wid;
+  const hgt = b.hgt;
+  const sx = wid/BOAT.W, sy = hgt/BOAT.H;
+  g.save();
+  // le dessin d'origine a deja l'etrave du bon cote : on ne le retourne pas
+  g.translate(cx + wid/2, ySea - hgt*BOAT.WL);
+  g.scale(-sx, sy);
+  g.beginPath();
+  for (const loop of BOAT.loops){
+    loop.forEach((p,i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]));
+    g.closePath();
+  }
+  // toile claire en haut, coque plus sombre en bas
+  const grd = g.createLinearGradient(0, 0, 0, BOAT.H);
+  grd.addColorStop(0.00, '#f4fafc');
+  grd.addColorStop(0.78, '#d9eaf1');
+  grd.addColorStop(0.86, '#8fb4c3');
+  grd.addColorStop(1.00, '#658fa2');
+  g.fillStyle = grd;
+  g.fill('evenodd');
+  g.restore();
+  return {wid:wid, hgt:hgt};      // dimensions reellement tracees (voir drawWind)
+}
+
+/** Horloge temps reel : les effets de vitesse ne suivent pas le temps comprime. */
+const nowSec = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())/1000;
+
+/**
+ * Filets de vent : trainees horizontales qui defilent vers l'arriere.
+ * `xStern` = arriere de la coque ; les filets commencent NETTEMENT en retrait
+ * (retrait `GAP`) et s'echappent vers l'arriere. `k` (0..1) est l'intensite :
+ * elle allonge les filets, les accelere et les rend plus nombreux.
+ */
+function drawWind(g, xTop, xBot, yTop, yBot, k, room){
+  k = Math.max(0, Math.min(1, k));
+  if (k < 0.03 || room < 40) return;
+  // Chaque filet naît sur la chute de la voile, à la hauteur qui lui correspond :
+  // l'abscisse de départ suit donc la silhouette (près du mât en haut, vers
+  // l'étambot en bas). Le recul est minime — les filets lèchent la toile — et
+  // leur course reste bornée par la place disponible.
+  const t = nowSec(), N = 14;
+  g.lineCap = 'round';
+  for (let i=0;i<N;i++){
+    // repartition pseudo-aleatoire mais stable (suite de Weyl)
+    const s1 = (i*0.6180339887)%1, s2 = (i*0.3819660113)%1, s3 = (i*0.7548776662)%1;
+    const y     = yTop + (yBot-yTop)*s1;
+    const xEdge = xTop + (xBot-xTop)*s1;                 // chute de la voile
+    const gap   = 3 + 7*k*s2;
+    const span  = Math.max(50, Math.min(room - 24, 90 + 170*k));
+    const len   = (13 + 32*k)*(0.55 + 0.9*s2);
+    const spd   = (45 + 200*k)*(0.75 + 0.5*s3);
+    const ph    = (((t*spd)/span) + s2 + s3) % 1;       // 0 (contre la voile) -> 1 (loin)
+    const xh    = xEdge - gap - ph*span;                // tete du filet
+    const al    = Math.sin(Math.PI*ph)*0.85*k;
+    if (al < 0.02) continue;
+    const grd = g.createLinearGradient(xh-len, 0, xh, 0);
+    grd.addColorStop(0, 'rgba(79,227,234,0)');
+    grd.addColorStop(1, 'rgba(79,227,234,' + al.toFixed(3) + ')');
+    g.strokeStyle = grd; g.lineWidth = 1.2 + 1.5*s3;
+    g.beginPath(); g.moveTo(xh-len, y); g.lineTo(xh, y); g.stroke();
+  }
+  g.lineCap = 'butt';
+}
+
+/** Moustache d'étrave et sillage d'écume, sur la ligne de flottaison. */
+function drawWake(g, xBow, xStern, ySea, k, room){
+  k = Math.max(0, Math.min(1, k));
+  if (k < 0.03) return;
+  const t = nowSec(), reach = Math.max(40, Math.min(190, room - 20));
+  // moustache d'etrave
+  g.strokeStyle = 'rgba(226,244,248,' + (0.30*k).toFixed(3) + ')'; g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(xBow - 6, ySea + 1);
+  g.quadraticCurveTo(xBow + 10*k + 6, ySea + 2 + 3*k, xBow + 16 + 26*k, ySea + 7 + 5*k);
+  g.stroke();
+  // ecume qui s'etire derriere
+  for (let i=0;i<5;i++){
+    const s = (i*0.6180339887)%1;
+    const ph = ((t*(0.24 + 0.5*k)) + s) % 1;
+    const x = xStern - 8 - ph*reach;
+    const al = Math.sin(Math.PI*ph)*0.34*k;
+    if (al < 0.02) continue;
+    g.strokeStyle = 'rgba(226,244,248,' + al.toFixed(3) + ')';
+    g.lineWidth = 1 + 1.6*s;
+    g.beginPath();
+    g.moveTo(x, ySea + 2 + s*7);
+    g.lineTo(x + 10 + 22*k*(0.5+s), ySea + 2 + s*7);
+    g.stroke();
+  }
+}
+/** Horloge « temps simulé » en haut à droite d'une scène. */
+function simClock(g, x, y, tSec, comp){
+  const hh = Math.floor(tSec/3600), mm = Math.floor(tSec%3600/60), ss = Math.floor(tSec%60);
+  const s = (hh ? hh + ' h ' + String(mm).padStart(2,'0') : mm + ' min ' + String(ss).padStart(2,'0') + ' s');
+  // fond sombre : l'horloge peut se superposer a la voilure
+  g.fillStyle = 'rgba(6,11,15,.72)';
+  rrect(g, x-166, y-16, 172, comp ? 60 : 42, 5); g.fill();
+  txt(g, 'TEMPS SIMULÉ', x, y, 10.5, '#8aa6b2', 'right', FM);
+  txt(g, s, x, y+20, 19, '#e4f0f5', 'right', FM);
+  if (comp) txt(g, 'animation accélérée ×' + comp, x, y+37, 11, '#8aa6b2', 'right', FM);
+}
+const fmtN = (v, n) => v.toFixed(n).replace('.', ',');
+// Une erreur de verticale se lit en secondes d'arc, pas en degrés : c'est
+// l'unité des centrales inertielles, et la seule qui sépare deux réglages voisins.
+const fmtSec = (v) => v < 1   ? fmtN(v, 2) + '\u2033'
+                    : v < 100 ? fmtN(v, 1) + '\u2033'
+                    :           fmtN(v, 0) + '\u2033';
+
+/* ===========================================================================
+   PARTIE 3 — LES CHAPITRES
+   Chaque chapitre : textes du narrateur, contrôles, init(), step(dt), draw().
+   =========================================================================== */
+
+/* ---------- CHAPITRE 1 : LE PROBLÈME -------------------------------------- */
+const CH0 = {
+  num:'CHAPITRE 1', title:'Où est le bas ?',
+  bonusTitle:"aucun capteur ne s'en sortira jamais seul",
+  bonusMain:`<div class="nblock"><div class="nh cy">CE QU'IL FAUT SAVOIR</div>
+    <p>Le fil à plomb n'est pas un mauvais instrument : il est <b>parfait</b>. Le problème est ailleurs.
+    Aucun capteur, aussi précis soit-il, ne peut distinguer la gravité d'une accélération — et ce n'est pas
+    une limite de la technique, c'est une <span class="hl">loi de la nature</span>.</p></div>
+    <div class="nblock"><div class="nh">CE QUE ÇA SIGNIFIE</div>
+    <p>Einstein en a fait un principe. Enfermé dans une cabine sans hublot, tu ne peux pas savoir si tu es
+    posé au sol sur Terre, ou tiré dans le vide de l'espace avec une accélération de 9,81 m/s² : dans les deux
+    cas tu te sens exactement aussi lourd, et <b>aucune mesure faite à l'intérieur</b> ne pourra trancher.</p>
+    <p style="margin-top:12px">La conséquence est rude : on ne résoudra <span class="hlw">jamais</span> ce
+    problème en fabriquant un meilleur capteur. Il faut une idée. C'est celle du chapitre suivant.</p></div>`,
+  bonusAside:`<div class="nblock defb"><p><span class="term">PRINCIPE D'ÉQUIVALENCE</span> — l'impossibilité,
+    pour toute mesure faite sur place, de séparer la gravité d'une accélération. Énoncé par Einstein en 1907,
+    c'est le point de départ de la relativité générale.</p></div>`,
+  vois:`Un bâtiment vu de côté, et à son bord un <b>fil à plomb</b> : un simple poids au bout d'une ficelle,
+        le plus vieux « capteur de verticale » du monde. À l'arrêt il pend bien droit. Pousse la manette :
+        dès que le bateau accélère, le fil <span class="hlw">part en arrière</span>.`,
+  sig:`Le fil à plomb ne mesure pas le bas. Il mesure <b>le bas plus l'accélération</b>, mélangés, sans aucun
+       moyen de les distinguer. Tant que le bateau accélère, il ment — et il ne le sait pas.
+       Or un navire qui navigue sans repère extérieur a besoin, à chaque instant, de savoir où est le vrai bas :
+       c'est la référence à partir de laquelle il compte tous ses déplacements. <b>Tout le problème est là.</b>`,
+  tryT:`Pousse la manette des gaz, puis relâche-la d'un coup. Compare les deux nombres affichés :
+        l'angle du fil suit exactement l'accélération, et il ne revient à zéro que lorsque le bateau
+        arrête d'accélérer.`,
+  def:`<span class="term">VERTICALE VRAIE</span> — la direction qui pointe vers le centre de la Terre.
+       C'est le « vrai bas », celui qu'on cherche à connaître.`,
+  ctl:[{k:'a', label:'Manette des gaz — accélération du bateau', min:0, max:400, val:0,
+        fmt:v => fmtN(v/100, 2) + ' m/s²', ends:['arrêt','plein gaz']}],
+  S:{th:0, w:0, t:0},
+  init(){ this.S = {th:0, w:0, t:0}; },
+  step(dt, C){ this.S.t += dt; pendulumStep(this.S, 1.0, C.a/100, dt, 1.15); },
+  draw(g, w, h, C){
+    const a = C.a/100, S = this.S;
+    const yLine = h*0.70;
+    drawSea(g, w, h, yLine, S.t);
+
+    // géométrie du boîtier, calculée d'abord pour que rien ne passe dessous
+    const bw = Math.min(w*0.40, 340), bx = w - bw - w*0.03, by = h*0.07, bh = h*0.74;
+
+    // ---- le voilier
+    // le voilier est porté vers l'avant : le recul ainsi dégagé accueille les filets
+    const cx = bx*0.63, cy = yLine + Math.sin(S.t*1.1)*2;
+    const box = boatBox(cy, Math.min(bx*0.62, 300));
+    const xStern = cx - box.wid*0.40, room = xStern - 6;
+    // effets de vitesse : ici la manette commande directement l'intensité.
+    // Les filets sont tracés AVANT la coque : ils passent derrière la toile
+    // et paraissent s'en échapper.
+    const k = a/4;
+    drawWind(g, cx + box.wid*0.08, xStern, cy - box.hgt*0.94, cy - box.hgt*0.08, k, room);
+    drawBoat(g, cx, cy, box.wid);
+    drawWake(g, cx + box.wid*0.40, xStern, yLine, k, room);
+    // flèche d'accélération, tracée dans l'eau devant l'étrave
+    if (a > 0.02){
+      const ay = yLine + 26;
+      const x0 = cx + box.wid*0.44, x1 = Math.min(x0 + 30 + a*36, bx - 12);
+      if (x1 > x0 + 20){
+        arrow(g, x0, ay, x1, ay, '#ff7a7a', 3.5);
+        // étiquette calée sur le bord du boîtier : elle ne passe jamais dessous
+        badge(g, 'ACCÉLÉRATION', bx - 8, ay - 9, '#ff7a7a', 12, 'right', bx - 24);
+      }
+    }
+
+    // ---- boîtier « capteur de verticale »
+    g.fillStyle = 'rgba(10,20,26,.92)'; rrect(g, bx, by, bw, bh, 8); g.fill();
+    g.strokeStyle = '#314855'; g.lineWidth = 1.5; rrect(g, bx+.5, by+.5, bw-1, bh-1, 8); g.stroke();
+    txtFit(g, 'CAPTEUR DE VERTICALE  (fil à plomb)', bx+14, by+24, 12.5, '#8aa6b2', 'left', FM, bw-28);
+
+    const px = bx + bw/2, py = by + 44, L = bh*0.40;
+    // verticale vraie
+    dash(g, px, py, px, py + L + 14, 'rgba(109,242,166,.6)');
+    txtFit(g, 'verticale vraie', px, py + L + 30, 12, '#6df2a6', 'center', FB, bw-28);
+    // arc d'angle (dessiné sous le fil)
+    const th = S.th;
+    if (Math.abs(th) > 0.012){
+      // le pendule est repéré par (sin θ, cos θ) depuis la verticale descendante :
+      // en coordonnées canvas cela correspond à l'angle π/2 − θ.
+      const a0 = Math.PI/2, a1 = Math.PI/2 - th;
+      g.strokeStyle = 'rgba(255,192,97,.9)'; g.lineWidth = 2.5;
+      g.beginPath(); g.arc(px, py, L*0.62, Math.min(a0,a1), Math.max(a0,a1)); g.stroke();
+    }
+    // fil
+    const ex = px + L*Math.sin(th), ey = py + L*Math.cos(th);
+    g.strokeStyle = '#e4f0f5'; g.lineWidth = 2; g.beginPath(); g.moveTo(px,py); g.lineTo(ex,ey); g.stroke();
+    g.fillStyle = '#ffc061'; g.beginPath(); g.arc(ex, ey, 13, 0, 7); g.fill();
+    g.strokeStyle = '#7a5a24'; g.lineWidth = 1.5; g.stroke();
+    g.fillStyle = '#314855'; g.beginPath(); g.arc(px, py, 5, 0, 7); g.fill();
+    // lectures : deux lignes compactes « libellé à gauche / valeur à droite »
+    const readout = (lab, val, yy, col) => {
+      txtFit(g, lab, bx+14, yy, 11.5, '#8aa6b2', 'left', FM, bw*0.46);
+      txtFit(g, val, bx+bw-14, yy+1, 21, col, 'right', FM, bw*0.48);
+    };
+    g.strokeStyle = '#1c2b34'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(bx+14, by+bh-74); g.lineTo(bx+bw-14, by+bh-74); g.stroke();
+    readout('ACCÉLÉRATION', fmtN(a,2) + ' m/s²', by+bh-46, '#e4f0f5');
+    readout('ANGLE DU FIL', fmtN(Math.abs(th*DEG),1) + ' °', by+bh-14,
+            Math.abs(th)>0.012 ? '#ffc061' : '#6df2a6');
+
+    // verdict
+    const ok = Math.abs(th*DEG) < 0.4;
+    badge(g, ok ? 'le fil dit vrai' : 'le fil est piégé : il confond « bas » et « accélération »',
+          w*0.5, h - 16, ok ? '#6df2a6' : '#ff7a7a', 14, 'center', w-24);
+  }
+};
+
+/* ---------- CHAPITRE 2 : L'IDÉE DE SCHULER -------------------------------- */
+const CH1 = {
+  num:'CHAPITRE 2', title:"L'idée de Schuler : et si le pendule était gigantesque ?",
+  bonusTitle:"le pendule de 6 371 km n'existe pas",
+  bonusMain:`<div class="nblock"><div class="nh cy">CE QU'IL FAUT SAVOIR</div>
+    <p>Ce pendule géant ne sera jamais construit, et personne n'a jamais essayé. Aucun matériau ne tiendrait
+    sous son propre poids sur une telle longueur, et surtout : son poids devrait se trouver
+    <b>au centre de la Terre</b>. C'est un <span class="hl">modèle mental</span>, pas un objet.</p></div>
+    <div class="nblock"><div class="nh gn">LA DÉMONSTRATION EN UNE LIGNE</div>
+    <p>Pour un pendule de longueur ℓ porté par un véhicule qui se déplace sur une sphère de rayon R,
+    l'angle d'erreur ε entre le fil et la verticale vraie obéit à :</p>
+    <div class="feq">ε″ + (g/ℓ)·ε = (1/ℓ − 1/R)·a</div>
+    <p>Le terme de droite est le seul par lequel l'accélération du porteur peut entrer. Il s'annule
+    <b>si et seulement si ℓ = R</b> — pas « à peu près R », exactement R. C'est la seule longueur au
+    monde qui rende le pendule aveugle aux manœuvres, et c'est ce que le chapitre 4 fera vérifier
+    curseur en main.</p>
+    <p style="margin-top:12px;font-size:13.5px;color:var(--dim)">C'est la même équation que celle de la
+    plateforme du chapitre 4, écrite autrement : le gain de boucle k y joue le rôle de 1/ℓ, et le réglage
+    de Schuler est la condition k = 1/R.</p></div>
+    <div class="nblock"><div class="nh">CE QU'ON CONSTRUIT À LA PLACE</div>
+    <p>Une plateforme motorisée, tenue horizontale par des gyroscopes, et une électronique à qui l'on donne
+    un ordre très simple : <b>tourne exactement au rythme du déplacement sur la sphère</b>. Elle ne contient
+    aucun pendule — elle se contente de <span class="hlw">se comporter comme lui</span>.</p>
+    <p style="margin-top:12px">Schuler publie l'idée en 1923. Sa première application n'est pas un
+    sous-marin mais le <b>gyrocompas de marine</b>, qui se déréglait à chaque changement de route du navire.</p></div>`,
+  bonusAside:`<div class="nblock defb"><p><span class="term">ACCORD DE SCHULER</span> — en allemand
+    <i>Schuler-Abstimmung</i> : le réglage qui donne à un instrument la période du pendule géant, et donc
+    son immunité aux accélérations du porteur.</p></div>`,
+  vois:`Deux pendules, secoués <b>exactement de la même façon</b> par le même bateau.
+        À gauche, un pendule court d'un mètre : il part aussitôt de travers.
+        À droite, un pendule imaginaire dont le poids est posé <span class="hl">au centre de la Terre</span> —
+        sa ficelle mesure 6 371 km. Lui ne bouge pas d'un cheveu.`,
+  sig:`Secouer le haut d'un pendule, c'est essayer d'entraîner le poids sur le côté. Mais si le poids est
+       au centre du globe, le bateau se déplace <b>tout autour de lui</b>, jamais vers lui : rien ne pousse
+       le poids hors du centre. La ficelle reste pointée vers le centre… et pointer vers le centre de la Terre,
+       c'est exactement <b>indiquer la verticale vraie</b>. Ce pendule géant est <span class="hl">insensible à
+       l'accélération</span> : il résout le problème du chapitre 1. C'est l'idée que Maximilian Schuler a
+       publiée en 1923.`,
+  tryT:`Pousse la manette et compare les deux angles. Puis donne une <b>pichenette</b> au pendule géant :
+        il se met bien à osciller, mais si lentement qu'on doit accélérer l'image. Combien de temps met-il
+        pour faire un aller-retour ? C'est tout le chapitre suivant.`,
+  def:`<span class="term">PENDULE DE SCHULER</span> — un pendule dont la longueur vaut le rayon de la Terre,
+       et dont le poids se trouve donc au centre du globe.`,
+  ctl:[{k:'a', label:'Manette des gaz — accélération du bateau', min:0, max:400, val:0,
+        fmt:v => fmtN(v/100,2) + ' m/s²', ends:['arrêt','plein gaz']},
+       {k:'kick', type:'button', label:'Donner une pichenette au pendule géant'},
+       {k:'stop', type:'button', label:'Immobiliser le pendule géant'}],
+  COMP:600,
+  S:{th:0, w:0, t:0, ts:0, phi:0, phid:0},
+  init(){ this.S = {th:0, w:0, t:0, ts:0, phi:0, phid:0}; },
+  // 'kick' lance l'oscillation, 'stop' la ramène au repos : sans amortissement,
+  // le pendule géant oscillerait sinon indéfiniment une fois lancé.
+  onButton(C, k){
+    if (k === 'stop'){ this.S.phi = 0; this.S.phid = 0; }
+    else { this.S.phi = 0.9/DEG; this.S.phid = 0; }        // pichenette : 0,9° d'écart
+  },
+  step(dt, C){
+    const S = this.S;
+    S.t += dt;
+    pendulumStep(S, 1.0, C.a/100, dt, 1.15);
+    // Pendule géant : son inclinaison par rapport à la verticale vraie obéit à
+    // phi'' + (g/R) phi = 0. L'accélération du porteur n'y figure PAS : c'est
+    // toute la propriété de Schuler. On l'intègre en temps accéléré.
+    const dts = dt * this.COMP, n = 6, hh = dts/n;
+    let y = [S.phi, S.phid];
+    for (let i=0;i<n;i++) y = rk4(y, 0, hh, (t,s) => [s[1], -P.OMEGA*P.OMEGA*s[0]]);
+    S.phi = y[0]; S.phid = y[1];
+    S.ts += dts;
+  },
+  draw(g, w, h, C){
+    const S = this.S, a = C.a/100, half = w/2;
+    g.fillStyle = '#050a0d'; g.fillRect(0,0,w,h);
+    g.strokeStyle = '#243742'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(half+.5, 10); g.lineTo(half+.5, h-10); g.stroke();
+
+    /* --- gauche : pendule court --- */
+    (function(){
+      const cx = half*0.5, top = 46;
+      txtFit(g, 'PENDULE COURT', cx, 26, 13, '#ffc061', 'center', FT, half-20, '600');
+      txtFit(g, 'ficelle : 1 mètre', cx, 44, 12, '#8aa6b2', 'center', FM, half-20);
+      const py = top + 26, L = h*0.44;
+      // support mobile
+      g.fillStyle = '#16262f'; g.strokeStyle = '#4fe3ea'; g.lineWidth = 2;
+      rrect(g, cx-52, py-16, 104, 20, 4); g.fill(); g.stroke();
+      if (a > 0.02) arrow(g, cx+58, py-6, cx+58+28+a*22, py-6, '#ff7a7a', 3);
+      dash(g, cx, py, cx, py+L+22, 'rgba(109,242,166,.45)');
+      const ex = cx + L*Math.sin(S.th), ey = py + L*Math.cos(S.th);
+      g.strokeStyle = '#e4f0f5'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx,py); g.lineTo(ex,ey); g.stroke();
+      g.fillStyle = '#ffc061'; g.beginPath(); g.arc(ex,ey,13,0,7); g.fill();
+      txtFit(g, 'écart : ' + fmtN(Math.abs(S.th*DEG),1) + ' °', cx, h-42, 22,
+          Math.abs(S.th*DEG) > 0.5 ? '#ff7a7a' : '#6df2a6', 'center', FM, half-20);
+      txtFit(g, Math.abs(S.th*DEG) > 0.5 ? 'il part de travers' : 'au repos', cx, h-20, 13,
+          '#8aa6b2', 'center', FB, half-20);
+    })();
+
+    /* --- droite : pendule de Schuler --- */
+    (function(){
+      const cx = half*1.5;
+      txtFit(g, 'PENDULE GÉANT', cx, 26, 13, '#4fe3ea', 'center', FT, half-20, '600');
+      txtFit(g, 'ficelle : 6 371 km — poids au centre de la Terre', cx, 44, 12, '#8aa6b2', 'center', FM, half-20);
+      const gy = h*0.80, Rg = h*0.42;            // centre de la Terre, visible à l'écran
+      // globe
+      g.fillStyle = '#0a1c24';
+      g.beginPath(); g.arc(cx, gy, Rg, Math.PI*1.22, Math.PI*1.78); g.lineTo(cx,gy); g.closePath(); g.fill();
+      g.strokeStyle = '#2b5560'; g.lineWidth = 2;
+      g.beginPath(); g.arc(cx, gy, Rg, Math.PI*1.22, Math.PI*1.78); g.stroke();
+      // faisceau de rayons : en tout point de la surface, la verticale vraie pointe
+      // vers le centre. C'est ce qui rend le fil du pendule géant toujours correct.
+      g.strokeStyle = 'rgba(79,227,234,.15)'; g.lineWidth = 1;
+      [-0.78,-0.4,0.4,0.78].forEach(A => {
+        g.beginPath(); g.moveTo(cx + Rg*Math.sin(A), gy - Rg*Math.cos(A)); g.lineTo(cx, gy); g.stroke();
+      });
+      // centre
+      g.fillStyle = '#4fe3ea'; g.beginPath(); g.arc(cx, gy, 5, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(79,227,234,.35)'; g.lineWidth = 1;
+      g.beginPath(); g.arc(cx, gy, 13, 0, 7); g.stroke();
+      txtFit(g, 'centre de la Terre  (le poids est ici)', cx, gy-18, 12, '#4fe3ea', 'center', FM, half-20);
+      // bateau au sommet
+      const px = cx, py = gy - Rg;
+      // ficelle = rayon
+      g.strokeStyle = '#e4f0f5'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(px, py); g.lineTo(cx, gy); g.stroke();
+      // inclinaison affichée (amplifiée pour rester visible)
+      const AMP = 22, ang = S.phi*AMP;
+      if (Math.abs(S.phi) > 1e-6){
+        g.strokeStyle = '#ffc061'; g.lineWidth = 2.5;
+        g.beginPath(); g.moveTo(px, py); g.lineTo(px - Rg*0.42*Math.sin(ang), py + Rg*0.42*Math.cos(ang)); g.stroke();
+      }
+      drawBoat(g, px, py, Math.min(half*0.24, 78));
+      if (a > 0.02) arrow(g, px+30, py+16, px+30+22+a*18, py+16, '#ff7a7a', 3);
+      // On teste l'AMPLITUDE de l'oscillation, pas l'angle instantané : celui-ci
+      // repasse par zéro deux fois par période, ce qui faisait clignoter le message
+      // (et affirmait à tort que le pendule était au repos en plein balancement).
+      const amp = Math.hypot(S.phi, S.phid/P.OMEGA);
+      const osc = Math.abs(amp*DEG) > 0.02;
+      txtFit(g, 'écart : ' + fmtN(Math.abs(S.phi*DEG),3) + ' °', cx, h-42, 22,
+          osc ? '#ffc061' : '#6df2a6', 'center', FM, half-20);
+      txtFit(g, osc ? 'il oscille très lentement (image accélérée ×600)'
+                    : "l'accélération ne l'atteint pas", cx, h-20, 13,
+          osc ? '#ffc061' : '#6df2a6', 'center', FB, half-20);
+    })();
+  }
+};
+
+/* ---------- CHAPITRE 3 : 84,4 MINUTES ------------------------------------- */
+const CH2 = {
+  num:'CHAPITRE 3', title:'Le nombre magique : 84,4 minutes',
+  bonusTitle:'84,4 minutes, ou le tour de la Terre au ras du sol',
+  bonusMain:`<div class="nblock"><div class="nh cy">CE QU'IL FAUT SAVOIR</div>
+    <p>84,4 minutes, c'est aussi — <b>exactement</b> — le temps que mettrait un satellite pour faire le tour
+    de la Terre en rasant le sol. Ce n'est pas une coïncidence.</p></div>
+    <div class="nblock"><div class="nh">POURQUOI C'EST LE MÊME NOMBRE</div>
+    <p>La période d'un satellite en orbite basse s'écrit 2π√(R³/GM). Or la pesanteur au sol vaut
+    g = GM/R², donc GM = gR². En remplaçant, il reste <span class="hl">2π√(R/g)</span> :
+    la formule de Schuler, mot pour mot.</p>
+    <p style="margin-top:12px">Autrement dit, la plateforme accordée bat au rythme de l'orbite la plus basse
+    qui existe. <b>Aucun satellite ne peut tourner autour de la Terre plus vite que ça.</b></p>
+    <p style="margin-top:12px">Et comme la formule ne retient que R et g, chaque astre a sa propre valeur :
+    <span class="hlw">108 minutes</span> sur la Lune, <span class="hlw">100 minutes</span> sur Mars.</p></div>`,
+  bonusAside:`<div class="nblock defb"><p><span class="term">ORBITE BASSE</span> — l'orbite d'un satellite qui
+    frôlerait la surface. Sa vitesse serait de 7,9 km/s, et elle fixe la période minimale possible autour
+    d'un astre.</p></div>`,
+  vois:`Le même pendule, mais c'est toi qui choisis sa longueur. Plus il est long,
+        <b>plus il se balance lentement</b> — regarde le compteur de période en haut.
+        Au-delà de quelques kilomètres, on est obligé d'accélérer l'image pour voir quelque chose.`,
+  sig:`La durée d'un aller-retour ne dépend que de deux choses : la <b>longueur</b> du pendule et la
+       <b>pesanteur</b>. À un mètre, un aller-retour dure 2 secondes. À 6 371 km — le rayon de la Terre —
+       il dure <span class="hl">84,4 minutes</span>. Ce nombre n'appartient à aucun bateau et à aucun
+       instrument : c'est une propriété de la Terre elle-même.<br><br>
+       Bien sûr, personne ne construit une ficelle de 6 371 km. On construit une plateforme motorisée
+       et on <b>règle son électronique</b> pour qu'elle se comporte comme si elle était ce pendule géant.
+       C'est ce qu'on appelle le <span class="hl">réglage de Schuler</span>.`,
+  tryT:`Pousse le curseur jusqu'au bout, jusqu'à ce que la longueur atteigne le rayon terrestre.
+        Regarde la formule se remplir toute seule, et le compteur s'arrêter sur 84,4 minutes.<br><br>
+        Puis change de <b>corps céleste</b> : sur la Lune, le même raisonnement donne
+        <span class="hlw">≈ 108 minutes</span>. La preuve que ce nombre appartient à l'astre, pas à l'instrument.`,
+  def:`<span class="term">PÉRIODE</span> — le temps que met un pendule pour faire un aller-retour complet
+       et revenir à son point de départ.`,
+  ctl:[{k:'L', label:'Longueur de la ficelle', min:0, max:1000, val:0,
+        fmt:v => { const L = CH2.len(v); return L < 1000 ? fmtN(L,2) + ' m'
+                 : (L < 1e6 ? fmtN(L/1000,1) + ' km' : fmtN(L/1000,0).replace(/\B(?=(\d{3})+(?!\d))/g,' ') + ' km'); },
+        ends:['1 m','rayon du corps céleste']},
+       {type:'buttons', label:'Corps céleste', k:'body',
+        opts:[{k:'terre',label:'Terre'},{k:'lune',label:'Lune'},{k:'mars',label:'Mars'}]}],
+  formula:true,
+  body:'terre',
+  B(){ return BODIES[this.body]; },
+  S:{tau:0},
+  len(v){ return Math.pow(10, (v/1000) * Math.log10(this.B().R)); },   // 1 m -> R, échelle log
+  period(L){ return 2*Math.PI*Math.sqrt(L/this.B().G); },
+  onButton(C, k){ if (BODIES[k]) this.body = k; },
+  init(C){ this.body = (C && BODIES[C.body]) ? C.body : 'terre'; this.S = {tau:0}; },
+  step(dt, C){
+    const T = this.period(this.len(C.L));
+    // On fixe l'affichage à ~4,5 s réelles par aller-retour, quelle que soit la longueur.
+    this.S.tau += dt * (T/4.5);
+    if (this.S.tau > 1e12) this.S.tau = 0;
+  },
+  draw(g, w, h, C){
+    const BD = this.B();
+    const L = this.len(C.L), T = this.period(L), comp = Math.max(1, Math.round(T/4.5));
+    // L'amplitude affichée se resserre quand le pendule s'allonge : à ℓ = R le poids
+    // ne fait plus qu'osciller très légèrement autour du centre du corps céleste.
+    const prog = Math.log10(Math.max(1,L))/Math.log10(BD.R);
+    const th = (0.30 - 0.255*prog)*Math.cos(2*Math.PI*this.S.tau/T);
+    g.fillStyle = '#050a0d'; g.fillRect(0,0,w,h);
+
+    // ---- compteur de période
+    txt(g, 'PÉRIODE — durée d\'un aller-retour', w/2, 28, 12.5, '#8aa6b2', 'center', FM);
+    const Ts = T < 90 ? fmtN(T,2) + ' s' : (T < 5400 ? fmtN(T/60,2) + ' min' : fmtN(T/60,1) + ' min');
+    const TSb = 2*Math.PI*Math.sqrt(BD.R/BD.G);          // période de Schuler du corps courant
+    const near = Math.abs(T - TSb)/TSb < 0.02;
+    txt(g, Ts, w/2, 66, 34, near ? '#6df2a6' : '#4fe3ea', 'center', FM);
+    txt(g, BD.nom.toUpperCase() + '  ·  R = ' + fmtN(BD.R/1000,0).replace(/\B(?=(\d{3})+(?!\d))/g,' ') +
+           ' km  ·  g = ' + fmtN(BD.G,2) + ' m/s²', w/2, 88, 11.5, BD.col, 'center', FM);
+    if (comp > 1) txt(g, 'image accélérée ×' + (comp>=1000?Math.round(comp/100)*100:comp), w/2, 106, 12, '#8aa6b2', 'center', FM);
+
+    const isGlobe = L > 2.0e5;    // au-delà de 200 km on bascule sur la vue « globe »
+    const py = 126, len = h - py - 74;
+    let atCentre = false;
+
+    if (!isGlobe){
+      /* --- vue « ficelle », avec coupure symbolique quand c'est trop long --- */
+      const cx = w/2;
+      g.fillStyle = '#16262f'; g.strokeStyle = '#314855'; g.lineWidth = 2;
+      rrect(g, cx-56, py-18, 112, 20, 4); g.fill(); g.stroke();
+      dash(g, cx, py, cx, py+len+16, 'rgba(109,242,166,.35)');
+      const ex = cx + len*Math.sin(th), ey = py + len*Math.cos(th);
+      const cut = L > 30;                                    // ficelle « coupée » au-delà de 30 m
+      g.strokeStyle = '#e4f0f5'; g.lineWidth = 2;
+      if (!cut){
+        g.beginPath(); g.moveTo(cx,py); g.lineTo(ex,ey); g.stroke();
+      } else {
+        const m1 = 0.34, m2 = 0.62;
+        g.beginPath(); g.moveTo(cx,py); g.lineTo(cx+(ex-cx)*m1, py+(ey-py)*m1); g.stroke();
+        g.beginPath(); g.moveTo(cx+(ex-cx)*m2, py+(ey-py)*m2); g.lineTo(ex,ey); g.stroke();
+        const mx = cx+(ex-cx)*0.48, my = py+(ey-py)*0.48;
+        txt(g, '⌇  ' + (L<1000 ? fmtN(L,1)+' m' : fmtN(L/1000,1)+' km') + '  ⌇', mx, my+5, 14, '#8aa6b2', 'center', FM);
+      }
+      g.fillStyle = '#ffc061'; g.beginPath(); g.arc(ex, ey, 15, 0, 7); g.fill();
+      g.strokeStyle = '#7a5a24'; g.lineWidth = 1.5; g.stroke();
+    } else {
+      /* --- vue « globe » : le poids descend vers le centre de la Terre --- */
+      const gy = py + len + 8, Rg = len;
+      g.fillStyle = '#0a1c24';
+      g.beginPath(); g.arc(w/2, gy, Rg, Math.PI*1.25, Math.PI*1.75); g.lineTo(w/2,gy); g.closePath(); g.fill();
+      g.strokeStyle = '#2b5560'; g.lineWidth = 2;
+      g.beginPath(); g.arc(w/2, gy, Rg, Math.PI*1.25, Math.PI*1.75); g.stroke();
+      const frac = Math.min(1, Math.log10(L/2e5) / Math.log10(BD.R/2e5));   // 0 -> 1 quand L -> R
+      const px = w/2, ptop = gy - Rg;
+      const bx = px + (len*frac)*Math.sin(th), by = ptop + (len*frac)*Math.cos(th);
+      g.strokeStyle = '#e4f0f5'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(px, ptop); g.lineTo(bx, by); g.stroke();
+      g.fillStyle = '#ffc061'; g.beginPath(); g.arc(bx, by, 14, 0, 7); g.fill();
+      g.strokeStyle = '#7a5a24'; g.lineWidth = 1.5; g.stroke();
+      g.strokeStyle = 'rgba(79,227,234,.4)'; g.lineWidth = 1;
+      g.beginPath(); g.arc(w/2, gy, 12, 0, 7); g.stroke();
+      g.fillStyle = '#4fe3ea'; g.beginPath(); g.arc(w/2, gy, 4, 0, 7); g.fill();
+      txtFit(g, '← centre : ' + BD.nom, w/2 + 26, gy + 4, 11.5, '#4fe3ea', 'left', FM, w*0.3);
+      g.fillStyle = '#16262f'; g.strokeStyle = '#314855'; g.lineWidth = 2;
+      rrect(g, px-40, ptop-16, 80, 16, 3); g.fill(); g.stroke();
+      atCentre = frac > 0.985;
+    }
+    const Ltxt = 'longueur : ' + (L<1000 ? fmtN(L,2)+' m'
+                 : fmtN(L/1000,1).replace(/\B(?=(\d{3})+(?!\d))/g,' ')+' km');
+    txtFit(g, atCentre ? Ltxt + '  —  le poids est au centre : ' + BD.nom : Ltxt,
+        w/2, h-16, 15, atCentre ? '#6df2a6' : '#e4f0f5', 'center', FM, w-40);
+  },
+  updateFormula(C){
+    const BD = this.B();
+    const L = this.len(C.L), T = this.period(L);
+    const Ltxt = L < 1000 ? fmtN(L,2) + ' m' : fmtN(L/1000,1).replace(/\B(?=(\d{3})+(?!\d))/g,' ') + ' km';
+    const Ttxt = T < 90 ? fmtN(T,2) + ' s' : fmtN(T/60,2) + ' min';
+    document.getElementById('fsub').innerHTML =
+      'T = 2π √( <span style="color:var(--cy)">' + Ltxt + '</span> / <span style="color:var(--am)">' +
+      fmtN(BD.G,2) + '</span> ) = ' +
+      '<span style="color:var(--gn);font-size:21px">' + Ttxt + '</span>';
+    document.getElementById('fg').innerHTML = '<b>g</b> = pesanteur = ' + fmtN(BD.G,2) + ' m/s²';
+    const TSb = 2*Math.PI*Math.sqrt(BD.R/BD.G);
+    document.getElementById('fwin').innerHTML =
+      '✔ ℓ = R = rayon : ' + BD.nom + ' &nbsp;⟶&nbsp; T = 2π √(R/g) = <b>' + fmtN(TSb/60,1) + ' minutes</b>';
+    document.getElementById('fwin').style.display = (Math.abs(L - BD.R)/BD.R < 0.02) ? 'block' : 'none';
+  }
+};
+
+/* ---------- CHAPITRE 4 : LA PREUVE ---------------------------------------- */
+const CH3 = {
+  num:'CHAPITRE 4', title:'La preuve : le bon réglage garde la plateforme à plat',
+  bonusTitle:'ce que contient vraiment la plateforme',
+  bonusMain:`<div class="nblock"><div class="nh cy">CE QU'IL FAUT SAVOIR</div>
+    <p>Ouvre le boîtier : tu n'y trouveras ni ficelle, ni poids. Trois <b>gyroscopes</b>, trois
+    <b>accéléromètres</b>, des moteurs, et un calculateur. Le fameux réglage n'est qu'un
+    <span class="hl">nombre dans une équation</span> — le gain de la boucle.</p></div>
+    <div class="nblock"><div class="nh">ET SI LE NOMBRE EST FAUX</div>
+    <p>Le calculateur commande à la plateforme de tourner d'un angle égal à la distance parcourue divisée
+    par le rayon de la Terre. Si l'on se trompe sur ce rayon, la période n'est plus 84,4 minutes et l'erreur
+    <span class="hlr">ne revient plus à zéro</span> : c'est précisément ce que montre la courbe de ce chapitre.</p>
+    <p style="margin-top:12px">Les centrales modernes n'ont même plus de plateforme mobile : les capteurs sont
+    <b>vissés à la coque</b> et c'est le calcul qui reconstitue la verticale à chaque instant. L'accord de
+    Schuler n'a pas disparu pour autant — il vit désormais dans les équations.</p></div>`,
+  bonusAside:`<div class="nblock defb"><p><span class="term">STRAPDOWN</span> — architecture sans plateforme
+    mobile, où les capteurs sont fixés au porteur. Le maintien de la verticale devient un calcul, plus une
+    mécanique.</p></div>`,
+  vois:`Le bateau accélère, freine, repart, sans arrêt. À bord, une <b>plateforme motorisée</b> — l'instrument
+        réel — doit rester horizontale quoi qu'il arrive. Le curseur commande son <b>réglage</b> : la période
+        de sa boucle, c'est-à-dire la période du pendule géant qu'elle imite.`,
+  sig:`Pour presque tous les réglages, la plateforme s'incline au rythme des manœuvres : elle est contaminée
+       par l'accélération, exactement comme le fil à plomb du chapitre 1. Mais il existe <b>un seul</b> réglage
+       pour lequel ce couplage disparaît complètement — et c'est <span class="hl">84,4 minutes</span>,
+       la période du pendule géant du chapitre 3. La plateforme ne contient aucun pendule : elle se
+       <b>comporte</b> comme s'il y en avait un.`,
+  tryT:`Balaie le curseur lentement, de gauche à droite, en surveillant l'inclinaison résiduelle.
+        <b>Un seul cran</b> du curseur la fait tomber sous la dixième de seconde d'arc — tous les
+        autres, même très proches, laissent la plateforme bouger. Tu peux t'aider du chiffre du chapitre 3.`,
+  def:`<span class="term">BOUCLE</span> — l'électronique qui, en permanence, mesure les mouvements et
+       recorrige l'inclinaison de la plateforme. Sa « période » est la vitesse à laquelle elle réagit.<br><br>
+       <span class="term">SECONDE D'ARC</span> — le 3 600ᵉ d'un degré. C'est l'unité dans laquelle se
+       mesurent les erreurs de verticale d'une centrale inertielle.`,
+  ctl:[{k:'T', label:'Réglage de la boucle — période', min:400, max:1300, val:520,
+        fmt:v => fmtN(v/10,1) + ' min', ends:['40 min','130 min']}],
+  // COMP relevé de 300 à 1200 : la mesure porte désormais sur une période de
+  // Schuler entière (POINT 2) et doit rester tenable — ~4 s réelles au lieu de 17.
+  COMP:1200, DTS:1.0, PM:900, AMPL:0.05, V0:8,
+  S:null,
+  // Vitesse vraie du porteur : une vitesse de croisière V0 sur laquelle se superposent
+  // les accélérations / ralentissements. a(t) est bien la dérivée de V(t).
+  Vfun(t){ return this.V0 + (this.AMPL*this.PM/(2*Math.PI))*Math.sin(2*Math.PI*t/this.PM); },
+  Afun(t){ return this.AMPL*Math.cos(2*Math.PI*t/this.PM); },
+  init(){ this.S = {t:0, y:[0,0], max:0, acc:0, tw:0}; },
+  onControl(){ this.init(); },                                  // tout changement de réglage relance l'essai
+  step(dt, C){
+    const S = this.S, k = loopGain(C.T*6);                       // curseur en dixièmes de minute -> s
+    S.acc += dt*this.COMP;
+    let n = Math.floor(S.acc/this.DTS); if (n > 4000) n = 4000;
+    S.acc -= n*this.DTS;
+    const Vf = (tt) => this.Vfun(tt);
+    for (let i=0;i<n;i++){
+      S.y = platformStep(S.y, S.t, this.DTS, k, Vf);
+      S.t += this.DTS;
+      if (S.t > this.PM*0.25) S.max = Math.max(S.max, Math.abs(S.y[0]));   // on ignore le tout début
+    }
+  },
+  draw(g, w, h, C){
+    const S = this.S, yLine = h*0.66, a = this.Afun(S.t), V = this.Vfun(S.t);
+    // L'inclinaison résiduelle se mesure en secondes d'arc : en degrés, tout le
+    // voisinage de l'accord s'affichait « 0,000 ° » et validait une plage de réglages.
+    const phiDeg = S.y[0]*DEG, maxSec = S.max*DEG*3600;
+    drawSea(g, w, h, yLine, S.t*0.002);
+    // géométrie du boîtier, calculée d'abord : elle borne la place du voilier
+    const bw = Math.min(w*0.42, 380), bx = w - bw - w*0.03, by = h*0.06, bh = h*0.78;
+
+    // ---- le voilier
+    const cx = bx*0.63, cy = yLine + Math.sin(S.t*0.004)*2.5;
+    const box = boatBox(cy, Math.min(bx*0.60, 290));
+    const xStern = cx - box.wid*0.40, room = xStern - 6;
+    // effets de vitesse : pilotés par la VITESSE réelle du porteur, et étirés
+    // un peu plus fort quand le bateau est en train d'accélérer.
+    const k = Math.min(1, (V/(this.V0 + this.AMPL*this.PM/(2*Math.PI)))*(1 + 1.6*Math.max(0,a)));
+    drawWind(g, cx + box.wid*0.08, xStern, cy - box.hgt*0.94, cy - box.hgt*0.08, k, room);
+    drawBoat(g, cx, cy, box.wid);
+    drawWake(g, cx + box.wid*0.40, xStern, yLine, k, room);
+    if (Math.abs(a) > 0.004){
+      const dir = Math.sign(a), ay = yLine + 24;
+      const x0 = cx + dir*box.wid*0.44;
+      const x1 = Math.max(8, Math.min(bx-12, x0 + dir*(30 + Math.abs(a)*320)));
+      if (Math.abs(x1-x0) > 20){
+        arrow(g, x0, ay, x1, ay, '#ff7a7a', 3.5);
+        badge(g, a > 0 ? 'accélère' : 'freine',
+              Math.max(50, Math.min((x0+x1)/2, bx - 46)), ay - 9, '#ff7a7a', 12, 'center', bx - 24);
+      }
+    }
+    txtFit(g, 'vitesse : ' + fmtN(V*1.9438,1) + ' nœuds', cx, yLine + 52, 13, '#8aa6b2', 'center', FM, bx-20);
+
+    // ---- boîtier plateforme
+    g.fillStyle = 'rgba(10,20,26,.93)'; rrect(g, bx, by, bw, bh, 8); g.fill();
+    g.strokeStyle = '#314855'; g.lineWidth = 1.5; rrect(g, bx+.5, by+.5, bw-1, bh-1, 8); g.stroke();
+    txtFit(g, 'PLATEFORME STABILISÉE', bx+14, by+24, 12.5, '#8aa6b2', 'left', FM, bw-28);
+
+    // plateforme + niveau à bulle (inclinaison amplifiée pour rester visible)
+    const AMP = 110, pcx = bx + bw/2, pcy = by + bh*0.34, pw = bw*0.68;
+    const ang = Math.max(-0.42, Math.min(0.42, S.y[0]*AMP));
+    dash(g, pcx - pw/2 - 14, pcy, pcx + pw/2 + 14, pcy, 'rgba(109,242,166,.35)');
+    g.save(); g.translate(pcx, pcy); g.rotate(ang);
+    g.fillStyle = '#1b3038'; g.strokeStyle = '#4fe3ea'; g.lineWidth = 2;
+    rrect(g, -pw/2, -9, pw, 18, 4); g.fill(); g.stroke();
+    // bulle
+    g.fillStyle = '#0a1519'; rrect(g, -pw*0.30, -5, pw*0.60, 10, 5); g.fill();
+    // la bulle est un indicateur qualitatif : on la rend très sensible
+    const sens = Math.sign(S.y[0]) * Math.min(1, Math.sqrt(Math.abs(S.y[0])/3.5e-3));
+    const bub = Math.max(-pw*0.26, Math.min(pw*0.26, -sens*pw*0.26));
+    g.fillStyle = Math.abs(sens) < 0.06 ? '#6df2a6' : '#ffc061';
+    g.beginPath(); g.arc(bub, 0, 6, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(228,240,245,.35)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(-8,-6); g.lineTo(-8,6); g.moveTo(8,-6); g.lineTo(8,6); g.stroke();
+    g.restore();
+    txtFit(g, 'horizontale de référence', pcx, pcy - 26, 11.5, '#6df2a6', 'center', FB, bw-28);
+    txtFit(g, 'inclinaison amplifiée ×' + AMP + ' pour être visible', pcx, pcy + 36, 11,
+           '#8aa6b2', 'center', FM, bw-28);
+
+    // jauge d'inclinaison maximale (échelle non linéaire : l'écart utile couvre 4 décades)
+    // Le verdict n'est rendu qu'au bout d'une période de Schuler entière : avant,
+    // la réponse d'un réglage lent n'a pas eu le temps de se développer, et tous
+    // les réglages se ressemblent.
+    const done = S.t > P.TS;
+    const GAGNE = 0.1;                       // secondes d'arc — seul 84,4 min passe dessous
+    const gx = bx+16, gw = bw-32, gy = by + bh - 84;
+    g.strokeStyle = '#1c2b34'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(gx, gy-18); g.lineTo(gx+gw, gy-18); g.stroke();
+    txtFit(g, 'INCLINAISON MAXIMALE MESURÉE', gx, gy, 11, '#8aa6b2', 'left', FM, gw);
+    g.fillStyle = '#16262f'; rrect(g, gx, gy+10, gw, 14, 7); g.fill();
+    // L'écart utile couvre 4 décades (0,05″ à 500″) : une échelle linéaire ou en
+    // racine écrase tout le voisinage de l'accord. Seul le log sépare 84,4 de 84,5.
+    const frac = Math.max(0, Math.min(1, Math.log10(Math.max(maxSec, 0.05)/0.05)/4));
+    const col = !done ? '#8aa6b2' : (maxSec < GAGNE ? '#6df2a6' : (maxSec < 5 ? '#ffc061' : '#ff7a7a'));
+    if (frac > 0.005){ g.fillStyle = col; rrect(g, gx, gy+10, Math.max(8, gw*frac), 14, 7); g.fill(); }
+    txtFit(g, 'réglage : ' + fmtN(C.T/10,1) + ' min', gx, gy+52, 16, '#e4f0f5', 'left', FM, gw*0.52);
+    txtFit(g, !done ? 'mesure…' : fmtSec(maxSec), gx+gw, gy+53, 21, col, 'right', FM, gw*0.44);
+
+    // horloge (à gauche du boîtier, pour ne pas le recouvrir)
+    simClock(g, bx-18, 30, S.t, this.COMP);
+
+    // verdict
+    if (!done) badge(g, 'mesure en cours — ' + fmtN(100*Math.min(1, S.t/P.TS), 0) + ' %',
+                     w/2, h-14, '#8aa6b2', 13, 'center', w-24);
+    // Le badge cite la valeur réelle du curseur : annoncer « 84,4 min » en dur
+    // faisait lire au lecteur arrêté sur 85,0 qu'il avait trouvé 84,4.
+    else if (maxSec < GAGNE)
+      badge(g, '✔ ACCORD DE SCHULER — ' + fmtN(C.T/10,1) + ' min : la plateforme reste à plat',
+            w/2, h-14, '#6df2a6', 15, 'center', w-24);
+    else
+      badge(g, 'la plateforme s\'incline au rythme des manœuvres — ce n\'est pas le bon réglage',
+            w/2, h-14, '#ffc061', 14, 'center', w-24);
+  }
+};
+
+/* ---------- CHAPITRE 5 : L'OSCILLATION ------------------------------------ */
+const CH4 = {
+  num:'CHAPITRE 5', title:"L'oscillation de Schuler : ce que deviennent les erreurs",
+  bonusTitle:'deux défauts, deux destins', bonusCanvas:'BONUS',
+  vois:`On démarre volontairement de travers : la plateforme est légèrement inclinée au départ, et on la
+        laisse courir. Le graphe trace l'<b>erreur de position</b> qui en découle, en kilomètres.
+        En <span class="hl">bleu</span>, avec le réglage de Schuler.
+        En <span class="hlr">rouge</span>, sans aucune correction : la boucle est ouverte.`,
+  sig:`Sans aucune correction, la petite inclinaison de départ reste là et se transforme en fausse accélération
+       permanente : l'erreur enfle sans limite, de plus en plus vite. Avec le réglage, l'erreur ne disparaît
+       pas — mais elle se met à <b>osciller lentement</b>, monte, redescend, et <b>revient à zéro</b>.
+       Elle est <span class="hl">bornée</span>. Et la durée d'un aller-retour de cette vague est…
+       <span class="hl">84,4 minutes</span>. <b>C'est ça, l'oscillation de Schuler.</b><br><br>
+       À ne pas confondre avec un réglage simplement <em>mal</em> accordé, comme au chapitre précédent :
+       celui-là reste borné, mais sur un plafond bien plus haut.`,
+  tryT:`Change l'erreur de départ, puis rejoue. La <b>hauteur</b> de la vague change ;
+        la <b>durée</b> d'un cycle, elle, ne change jamais — c'est toujours 84,4 minutes.`,
+  def:`<span class="term">ERREUR BORNÉE</span> — une erreur qui reste toujours sous un plafond,
+       au lieu de grandir indéfiniment. C'est ce qui rend une navigation utilisable.`,
+  recap:`Un pendule long comme le rayon de la Terre ne sent pas l'accélération, et sa période vaut
+         2π√(R/g) = 84,4 min. En réglant une plateforme sur cette période, on lui donne la même immunité :
+         ses erreurs, au lieu d'exploser, se replient en une lente oscillation bornée de 84,4 minutes.
+         C'est cet accord qui rend la navigation inertielle possible — et c'est là que la leçon se termine.`,
+  ctl:[{k:'p0', label:'Erreur d\'inclinaison au départ', min:2, max:20, val:6,
+        fmt:v => fmtN(v/100,2) + ' °', ends:['minuscule','petite']},
+       {k:'sp', label:'Accéléré temporel', min:1, max:4, val:1,
+        fmt:v => '×' + CH4.SPD[v-1], ends:['normal','très rapide']},
+       {k:'replay', type:'button', label:'↺ Rejouer depuis le début'}],
+  SPD:[1, 2, 4, 8],
+  COMP:850, DTS:1.0, SPAN:3.0,
+  S:null,
+  init(C){
+    const phi0 = (C ? C.p0 : 6)/100/DEG;
+    this.S = {t:0, y:[phi0, 0, 0], acc:0, pts:[], phi0:phi0, cross:[], Tmes:NaN, prevdv:0, done:false};
+  },
+  // Seule l'erreur de départ relance le tracé : changer la vitesse ne doit pas
+  // effacer une courbe en cours de construction.
+  onControl(C, k){ if (k !== 'sp') this.init(C); },
+  onButton(C){ this.init(C); },
+  step(dt, C){
+    const S = this.S;
+    if (S.t >= this.SPAN*P.TS) return;
+    S.acc += dt*this.COMP*this.SPD[(C && C.sp ? C.sp : 1)-1];
+    let n = Math.floor(S.acc/this.DTS); if (n > 4000) n = 4000;
+    S.acc -= n*this.DTS;
+    for (let i=0;i<n;i++){
+      const prev = S.y[1];
+      S.y = schulerStep(S.y, S.t, this.DTS);
+      S.t += this.DTS;
+      // Mesure de la période : l'erreur de vitesse s'annule à chaque DEMI-période
+      // (aux sommets et aux creux de la vague). On repère ces passages à zéro,
+      // interpolés linéairement, et on double l'intervalle moyen.
+      // Sert à vérifier qu'on retombe bien sur 84,4 min.
+      if (prev !== 0 && prev*S.y[1] < 0){
+        const tc = S.t - this.DTS + (-prev/(S.y[1]-prev))*this.DTS;
+        S.cross.push(tc);
+        if (S.cross.length >= 2)
+          S.Tmes = 2*(S.cross[S.cross.length-1] - S.cross[0])/(S.cross.length-1);
+      }
+      if (S.t % 8 < this.DTS) S.pts.push([S.t, Math.abs(S.y[2])]);
+      if (S.t >= this.SPAN*P.TS) break;
+    }
+  },
+  draw(g, w, h, C){
+    const S = this.S;
+    g.fillStyle = '#050a0d'; g.fillRect(0,0,w,h);
+    const L = 74, Rp = 24, TOPp = 62, B = 68;   // B laisse la place aux graduations + au bandeau
+    const t1 = this.SPAN*P.TS;
+
+    // Échelle verticale calée sur le PLAFOND de l'oscillation : c'est elle la vedette.
+    // La courbe « sans réglage » sort volontairement du cadre — c'est le message.
+    const bound = 2*S.phi0*P.R;                                   // plafond exact = 2*phi0*R
+    const ymax = bound*1.6/1000;                                  // en km
+
+    const X = (t) => L + t/t1*(w-L-Rp);
+    const Y = (v) => h-B - Math.min(1, v/ymax)*(h-B-TOPp);
+
+    // titre + horloge
+    txt(g, 'ERREUR DE POSITION ACCUMULÉE', L, 26, 12.5, '#8aa6b2', 'left', FM);
+    txt(g, 'kilomètres', L, 44, 12, '#8aa6b2', 'left', FM);
+    simClock(g, w-Rp, 26, S.t, this.COMP*this.SPD[(C && C.sp ? C.sp : 1)-1]);
+    // compteur de cycles de Schuler écoulés (au-dessus du cadre, entre titre et horloge)
+    txtFit(g, 'cycles écoulés : ' + fmtN(S.t/P.TS, 2) + ' / ' + fmtN(this.SPAN,1),
+        L + (w-L-Rp)*0.42, 44, 12.5, '#c3a0ff', 'left', FM, (w-L-Rp)*0.34);
+
+    // cadre + grille
+    g.strokeStyle = '#1c2b34'; g.lineWidth = 1;
+    g.strokeRect(L+.5, TOPp+.5, w-L-Rp-1, h-B-TOPp-1);
+    const stepV = niceStep(ymax, 5);
+    for (let v=0; v<=ymax*1.001; v+=stepV){
+      const yy = Y(v);
+      g.strokeStyle = v===0 ? 'rgba(138,166,178,.4)' : 'rgba(138,166,178,.11)';
+      g.beginPath(); g.moveTo(L, yy+.5); g.lineTo(w-Rp, yy+.5); g.stroke();
+      txt(g, fmtN(v, stepV<1?1:0), L-8, yy+4, 12, '#8aa6b2', 'right', FM);
+    }
+    // graduations en périodes de Schuler
+    for (let m=0; m<=this.SPAN; m+=0.5){
+      const x = X(m*P.TS); if (x > w-Rp) break;
+      g.strokeStyle = (m%1===0) ? 'rgba(195,160,255,.30)' : 'rgba(195,160,255,.12)';
+      g.beginPath(); g.moveTo(x+.5, TOPp); g.lineTo(x+.5, h-B); g.stroke();
+      if (m%1===0) txt(g, m===0 ? '0' : fmtN(m*P.TSMIN,0)+' min', x, h-B+18, 11.5, '#c3a0ff', 'center', FM);
+    }
+
+    // courbe ROUGE : sans réglage, l'inclinaison de départ reste et devient une fausse
+    // accélération permanente -> erreur en t² qui quitte le cadre par le haut.
+    g.strokeStyle = '#ff7a7a'; g.lineWidth = 2.6; g.beginPath();
+    let exitX = 0;
+    const tNow = Math.min(S.t, t1);
+    for (let i=0;i<=300;i++){
+      const t = tNow*i/300, v = 0.5*P.G*S.phi0*t*t/1000;
+      const x = X(t), y = Y(v);
+      i ? g.lineTo(x,y) : g.moveTo(x,y);
+      if (v >= ymax){ exitX = x; break; }
+    }
+    g.stroke();
+    if (exitX){
+      arrow(g, exitX, TOPp+30, exitX, TOPp+6, '#ff7a7a', 2.4);
+      // « sans réglage » désignait ici l'absence totale de boucle (k = 0), alors qu'au
+      // chapitre 4 il désignait une boucle mal accordée : deux situations distinctes.
+      txtFit(g, 'SANS AUCUNE CORRECTION', exitX+10, TOPp+22, 13, '#ff7a7a', 'left', FB, 160, '600');
+      txtFit(g, 'boucle ouverte — sort du cadre, et continue', exitX+10, TOPp+38, 11.5, '#ff7a7a', 'left', FM, 200);
+    }
+
+    // courbe BLEUE : avec le réglage de Schuler
+    g.strokeStyle = '#4fe3ea'; g.lineWidth = 2.8; g.beginPath();
+    S.pts.forEach((p,i) => { const x = X(p[0]), y = Y(p[1]/1000); i ? g.lineTo(x,y) : g.moveTo(x,y); });
+    g.stroke();
+    // plafond
+    const yb = Y(bound/1000);
+    dash(g, L, yb, w-Rp, yb, 'rgba(79,227,234,.45)', [7,6]);
+    txtFit(g, 'plafond : ' + fmtN(bound/1000,1) + ' km — jamais dépassé', w-Rp-8, yb-9, 12,
+           '#4fe3ea', 'right', FM, (w-L-Rp)*0.5);
+
+    // marquage d'UN cycle complet
+    if (S.t > P.TS*1.02){
+      const y0 = h-B-6;
+      g.strokeStyle = '#c3a0ff'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(X(0), y0); g.lineTo(X(P.TS), y0); g.stroke();
+      [0, P.TS].forEach(t => { g.beginPath(); g.moveTo(X(t), y0-7); g.lineTo(X(t), y0+7); g.stroke(); });
+      badge(g, '1 CYCLE COMPLET = ' + fmtN(P.TSMIN,1) + ' min', X(P.TS/2), y0-6, '#c3a0ff', 13, 'center');
+    }
+
+    // étiquette de la courbe bleue, posée sur son premier sommet (pas de bloc de légende :
+    // nommer directement la courbe évite au lecteur un aller-retour vers une légende)
+    if (S.t > P.TS*0.45){
+      const sx = X(P.TS/2), sy = Y(bound/1000);
+      txtFit(g, 'AVEC LE RÉGLAGE DE SCHULER', sx, sy-32, 13, '#4fe3ea', 'center', FB, w*0.5, '600');
+      txtFit(g, 'monte, redescend, revient à zéro', sx, sy-17, 11.5, '#4fe3ea', 'center', FM, w*0.5);
+    }
+
+    // période mesurée par la simulation
+    if (isFinite(S.Tmes) && S.cross.length >= 2){
+      const s = 'période mesurée sur cette courbe : ' + fmtN(S.Tmes/60,1) + ' min';
+      badge(g, s, (L+w-Rp)/2, h-6, '#6df2a6', 13, 'center', w-L-Rp);
+    }
+  }
+};
+
+
+/* ---------- CHAPITRE 6 : LA MODULATION DE FOUCAULT ------------------------ */
+const CH5 = {
+  num:'ANNEXE', title:'Et la Terre tourne : la modulation de Foucault',
+  // Hors du parcours en cinq temps : le niveau y monte nettement, et la leçon
+  // se conclut sans elle. On la sort donc de la progression principale.
+  annexe:true, hard:true,
+  bonusTitle:'la voie verticale, elle, est instable', bonusCanvas:'BONUS_VERT',
+  vois:`<span style="color:var(--vi)"><b>Cette annexe est hors du parcours.</b> Les cinq chapitres
+        suffisent à comprendre Schuler, et la leçon se conclut sans elle. Celle-ci ajoute la rotation de
+        la Terre par-dessus : le niveau y monte nettement.</span><br><br>
+        Une centrale parfaitement accordée, immobile à quai. On lui donne une petite erreur de vitesse au
+        départ, vers le nord, et on la laisse courir deux jours. Le graphe trace cette erreur : tu retrouves
+        la vibration rapide à <span class="hl">84,4 minutes</span> du chapitre précédent — mais elle est
+        maintenant prise dans une <b>enveloppe lente</b> qui se referme puis se rouvre. À droite, la même
+        chose vue de dessus : l'erreur ne va pas et vient sur une droite, elle dessine une rosace.`,
+  sig:`Schuler borne l'erreur, mais ne dit rien de la <b>direction</b> dans laquelle elle se produit. Or la
+       Terre tourne sous la centrale, et cette rotation fait lentement pivoter le plan de l'oscillation.
+       C'est très exactement le <b>pendule de Foucault</b> du Panthéon, avec la période de Schuler à la place
+       de celle du pendule : même équation, même précession.<br><br>
+       Sur une seule composante, ce pivotement se lit comme un battement. Une centrale a donc
+       <span class="hl">trois horloges</span> : 84,4 minutes pour Schuler, une trentaine d'heures pour
+       Foucault à nos latitudes, et la lente rampe des gyroscopes. Les deux premières sont bornées.
+       La troisième, non — c'est la seule qui oblige à recaler.`,
+  tryT:`Descends la latitude vers 0 et regarde l'enveloppe s'aplatir : à l'équateur, l'axe de rotation de la
+        Terre est horizontal, il ne fait plus pivoter le plan du tout. Remonte ensuite vers 85° : le battement
+        s'accélère jusqu'à approcher le jour sidéral. La vibration rapide, elle, ne bouge jamais.`,
+  def:`<span class="term">PÉRIODE DE FOUCAULT</span> — le temps que met le plan de l'oscillation à faire un
+       tour complet. Elle vaut 23,93 h divisées par le sinus de la latitude : 23,93 h au pôle, une trentaine
+       d'heures en Bretagne, et plus rien du tout à l'équateur.`,
+  recap:`Un pendule long comme le rayon de la Terre ne sent pas l'accélération, et sa période vaut
+         2π√(R/g) = 84,4 min. En réglant une plateforme sur cette période, on lui donne la même immunité :
+         ses erreurs, au lieu d'exploser, se replient en une lente oscillation bornée de 84,4 minutes.
+         La rotation de la Terre ajoute une seconde horloge, plus lente : le plan de cette oscillation
+         pivote en 23,93 h / sin λ. Ne reste alors qu'une seule erreur non bornée — la dérive des
+         gyroscopes, et c'est elle seule qui impose un recalage.`,
+  ctl:[{k:'lat', label:'Latitude', min:0, max:85, val:48,
+        fmt:v => v + ' °' + (v === 48 ? '  (Brest)' : ''), ends:['équateur','85° N']}],
+  SPAN: 48*3600,    // 48 h simulées : de quoi voir plus d'un tour de plan
+  DT: 20,           // pas d'intégration : 250 pas par période de Schuler
+  COMP: 2600,       // le point courant parcourt les 48 h en ~1 min réelle
+  S:null,
+
+  /* Équation de Foucault-Schuler pour le vecteur d'erreur horizontal (eN, eE) :
+        e″ + 2·Ω_D·J·ė + ω_s²·e = 0      J = [[0,−1],[1,0]]   Ω_D = Ω·sin λ
+     C'est mot pour mot l'équation du pendule de Foucault, avec ω_s = √(g/R) à la
+     place de √(g/L). On la résout une fois par changement de latitude, pas à chaque
+     image : 8 640 pas de RK4 sont instantanés, les redessiner 60 fois par seconde
+     ne le serait pas. */
+  compute(lat){
+    const OD = P.OMROT*Math.sin(lat*Math.PI/180), w2 = P.OMEGA*P.OMEGA;
+    const f = (t, s) => [ s[2], s[3], 2*OD*s[3] - w2*s[0], -2*OD*s[2] - w2*s[1] ];
+    let y = [1, 0, 0, 0], t = 0;          // erreur initiale : 1 m/s plein nord
+    const pts = [];
+    while (t <= this.SPAN){ pts.push([t, y[0], y[1]]); y = rk4(y, t, this.DT, f); t += this.DT; }
+    this.S = {pts, lat, OD, t:0};
+  },
+  init(C){ this.compute(C ? C.lat : 48); },
+  onControl(C){ this.compute(C.lat); },
+  step(dt){ const S = this.S; S.t = (S.t + dt*this.COMP) % this.SPAN; },
+
+  draw(g, w, h, C){
+    const S = this.S;
+    g.fillStyle = '#050a0d'; g.fillRect(0,0,w,h);
+
+    // ---- période de Foucault, recalculée en direct depuis la latitude
+    const sinL = Math.sin(S.lat*Math.PI/180);
+    const TF = sinL > 1e-9 ? P.JSID/sinL : Infinity;
+    // ---- découpage : graphe à gauche, vue en plan à droite
+    const hod = Math.min(h*0.62, w*0.30);            // côté de la vue en plan
+    const L = 52, TOPp = 106, B = 40;                // TOPp dégage les trois lignes d'en-tête
+
+    txt(g, 'PÉRIODE DE FOUCAULT — un tour complet du plan', 16, 24, 12.5, '#8aa6b2', 'left', FM);
+    txt(g, isFinite(TF) ? fmtN(TF/3600,1) + ' h' : '∞  —  pas de précession à l\'équateur',
+        16, 54, isFinite(TF) ? 26 : 18, isFinite(TF) ? '#c3a0ff' : '#8aa6b2', 'left', FM);
+    // L'info d'enveloppe est remontée ici : dans le cadre, elle passait sur la courbe.
+    txtFit(g, 'latitude ' + S.lat + '°  ·  porteuse : ' + fmtN(P.TSMIN,1) + ' min' +
+          (S.OD > 1e-12 ? '  ·  enveloppe : se referme en ' + fmtN(TF/7200,1) + ' h'
+                        : '  ·  enveloppe plate, le plan ne pivote pas'),
+        16, 80, 12, '#8aa6b2', 'left', FM, w - hod - 48);
+    const gw = w - L - hod - 56, gh = h - TOPp - B;
+    const X = (t) => L + t/this.SPAN*gw;
+    const Y = (v) => TOPp + gh/2 - v*(gh/2 - 6);
+
+    // cadre + axe zéro
+    g.strokeStyle = '#1c2b34'; g.lineWidth = 1;
+    g.strokeRect(L+.5, TOPp+.5, gw-1, gh-1);
+    dash(g, L, Y(0), L+gw, Y(0), 'rgba(138,166,178,.35)');
+    txt(g, 'ERREUR VERS LE NORD', L, TOPp-12, 11.5, '#8aa6b2', 'left', FM);
+    // graduations en heures
+    for (let hh = 0; hh <= 48; hh += 12){
+      const x = X(hh*3600);
+      g.strokeStyle = 'rgba(195,160,255,.18)';
+      g.beginPath(); g.moveTo(x+.5, TOPp); g.lineTo(x+.5, TOPp+gh); g.stroke();
+      txt(g, hh + ' h', x, TOPp+gh+16, 11, '#8aa6b2', 'center', FM);
+    }
+
+    // enveloppe |cos(Ω_D t)| : c'est elle, la signature de Foucault
+    if (S.OD > 1e-12){
+      [1,-1].forEach(sgn => {
+        g.beginPath();
+        for (let i = 0; i <= 240; i++){
+          const t = this.SPAN*i/240, v = sgn*Math.abs(Math.cos(S.OD*t));
+          const x = X(t), y = Y(v); i ? g.lineTo(x,y) : g.moveTo(x,y);
+        }
+        g.strokeStyle = 'rgba(195,160,255,.55)'; g.lineWidth = 1.6;
+        g.setLineDash([6,5]); g.stroke(); g.setLineDash([]);
+      });
+    }
+
+    // porteuse à 84,4 min (décimée : 8 640 points ne servent à rien sur 700 px)
+    const pas = Math.max(1, Math.floor(S.pts.length/1600));
+    g.beginPath();
+    for (let i = 0; i < S.pts.length; i += pas){
+      const p = S.pts[i], x = X(p[0]), y = Y(p[1]);
+      i ? g.lineTo(x,y) : g.moveTo(x,y);
+    }
+    g.strokeStyle = '#4fe3ea'; g.lineWidth = 1.3; g.stroke();
+
+    // curseur temporel
+    const xc = X(S.t);
+    g.strokeStyle = 'rgba(255,192,97,.8)'; g.lineWidth = 1.4;
+    g.beginPath(); g.moveTo(xc, TOPp); g.lineTo(xc, TOPp+gh); g.stroke();
+
+    // ---- vue en plan (hodographe) : la rosace
+    const cx = w - hod/2 - 16, cy = TOPp + gh/2, rad = hod/2 - 14;
+    g.strokeStyle = '#1c2b34'; g.lineWidth = 1;
+    g.beginPath(); g.arc(cx, cy, rad, 0, 7); g.stroke();
+    dash(g, cx-rad, cy, cx+rad, cy, 'rgba(138,166,178,.18)');
+    dash(g, cx, cy-rad, cx, cy+rad, 'rgba(138,166,178,.18)');
+    txt(g, 'N', cx, cy-rad-6, 11, '#8aa6b2', 'center', FM);
+    txt(g, 'E', cx+rad+10, cy+4, 11, '#8aa6b2', 'center', FM);
+    txtFit(g, 'VUE DE DESSUS', cx, TOPp-12, 11.5, '#8aa6b2', 'center', FM, hod);
+    // trace complète, puis le point courant
+    const pas2 = Math.max(1, Math.floor(S.pts.length/1400));
+    g.beginPath();
+    for (let i = 0; i < S.pts.length; i += pas2){
+      const p = S.pts[i], x = cx + p[1]*rad, y = cy - p[2]*rad;
+      i ? g.lineTo(x,y) : g.moveTo(x,y);
+    }
+    g.strokeStyle = 'rgba(79,227,234,.30)'; g.lineWidth = 1; g.stroke();
+    const idx = Math.min(S.pts.length-1, Math.floor(S.t/this.DT));
+    const pc = S.pts[idx];
+    g.strokeStyle = 'rgba(255,192,97,.75)'; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + pc[1]*rad, cy - pc[2]*rad); g.stroke();
+    g.fillStyle = '#ffc061';
+    g.beginPath(); g.arc(cx + pc[1]*rad, cy - pc[2]*rad, 4.5, 0, 7); g.fill();
+
+    badge(g, isFinite(TF)
+        ? 'le plan pivote de ' + fmtN(360/(TF/3600),1) + '° par heure'
+        : 'à l\'équateur, le plan reste fixe : l\'oscillation garde sa direction',
+        w/2, h-10, isFinite(TF) ? '#c3a0ff' : '#8aa6b2', 13, 'center', w-24);
+  }
+};
+
+/* ---------- BONUS du chapitre 6 : la voie verticale ----------------------- */
+/* Contrepoint de toute la leçon : Schuler ne stabilise que l'horizontale.
+   Sur la verticale, une erreur d'altitude fausse la gravité calculée dans le
+   sens qui l'aggrave -> δḧ = (2g/R)·δh, divergence exponentielle.
+   Solution analytique cosh : inutile d'intégrer quoi que ce soit. */
+const BONUS_VERT = {
+  side:`<div class="nblock"><div class="nh cy">CE QUE TU VOIS</div>
+      <p>L'erreur d'altitude d'une centrale livrée à elle-même, sur une heure. L'échelle verticale est
+      <b>logarithmique</b> : chaque graduation vaut dix fois la précédente. Une exponentielle y devient
+      une droite — et c'en est une.</p></div>
+    <div class="nblock"><div class="nh">CE QUE ÇA SIGNIFIE</div>
+      <p>Schuler ne sauve que l'horizontale. Sur la verticale, la même physique joue à l'envers : monter
+      d'un mètre par erreur, c'est calculer une gravité très légèrement trop faible, donc croire qu'on monte
+      encore. L'erreur <span class="hlr">se nourrit d'elle-même</span> et double toutes les six minutes
+      et demie.</p>
+      <p style="margin-top:12px">C'est pour cette raison qu'aucune centrale ne navigue en altitude pure :
+      il lui faut toujours une mesure venue d'ailleurs — un baromètre pour un avion,
+      <b>l'immersion pour un sous-marin</b>.</p></div>
+    <div class="nblock defb"><p><span class="term">TEMPS CARACTÉRISTIQUE</span> — τ = √(R/2g) ≈ 570 s ≈ 9,5 min.
+      L'erreur suit δh(t) = δh₀·cosh(t/τ) : une fois la divergence installée, elle double tous les
+      τ·ln2 ≈ 6,6 min.</p></div>`,
+  ctl:[{k:'h0', label:"Erreur d'altitude au départ", min:1, max:50, val:10,
+        fmt:v => v + ' m', ends:['1 m','50 m']}],
+  TAU: Math.sqrt(6.371e6/(2*9.81)),
+  draw(g, w, h, C){
+    const dh0 = C.h0 || 10, TAU = this.TAU, t1 = 3600;
+    g.fillStyle = '#050a0d'; g.fillRect(0,0,w,h);
+    const L = 66, Rp = 22, TOPp = 54, B = 46;
+    const gw = w-L-Rp, gh = h-TOPp-B;
+    const vmin = 1, vmax = dh0*Math.cosh(t1/TAU)*1.3;
+    const lo = Math.log10(vmin), hi = Math.log10(vmax);
+    const X = (t) => L + t/t1*gw;
+    const Y = (v) => TOPp + gh - (Math.log10(Math.max(v,vmin)) - lo)/(hi-lo)*gh;
+
+    txt(g, "ERREUR D'ALTITUDE — ÉCHELLE LOGARITHMIQUE", L, 26, 12.5, '#8aa6b2', 'left', FM);
+    txt(g, 'mètres', L, 44, 12, '#8aa6b2', 'left', FM);
+    g.strokeStyle = '#1c2b34'; g.lineWidth = 1;
+    g.strokeRect(L+.5, TOPp+.5, gw-1, gh-1);
+    // décades
+    for (let e = Math.ceil(lo); e <= Math.floor(hi); e++){
+      const y = Y(Math.pow(10,e));
+      g.strokeStyle = 'rgba(138,166,178,.12)';
+      g.beginPath(); g.moveTo(L, y+.5); g.lineTo(L+gw, y+.5); g.stroke();
+      txt(g, e === 0 ? '1' : '10' + String(e).replace(/\d/g, d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]),
+          L-8, y+4, 11.5, '#8aa6b2', 'right', FM);
+    }
+    for (let m = 0; m <= 60; m += 15){
+      const x = X(m*60);
+      g.strokeStyle = 'rgba(138,166,178,.10)';
+      g.beginPath(); g.moveTo(x+.5, TOPp); g.lineTo(x+.5, TOPp+gh); g.stroke();
+      txt(g, m + ' min', x, TOPp+gh+18, 11, '#8aa6b2', 'center', FM);
+    }
+    // δh(t) = δh₀·cosh(t/τ)
+    g.beginPath();
+    for (let i = 0; i <= 300; i++){
+      const t = t1*i/300, v = dh0*Math.cosh(t/TAU);
+      const x = X(t), y = Y(v); i ? g.lineTo(x,y) : g.moveTo(x,y);
+    }
+    g.strokeStyle = '#ff7a7a'; g.lineWidth = 2.6; g.stroke();
+    // repère du premier doublement asymptotique
+    const td = TAU*Math.LN2;
+    txtFit(g, 'δh(t) = δh₀ · cosh(t/τ)   —   τ = ' + fmtN(TAU/60,1) + ' min',
+           L+gw-6, TOPp+18, 12.5, '#ff7a7a', 'right', FM, gw*0.7);
+    badge(g, 'au bout d\'une heure : ' + fmtN(dh0*Math.cosh(t1/TAU)/1000,1) +
+             ' km d\'erreur — pour ' + dh0 + ' m au départ',
+          (L+L+gw)/2, h-10, '#ff7a7a', 13, 'center', gw);
+  }
+};
+
+/* ---------- BONUS du chapitre 5 : deux défauts, deux destins -------------- */
+const BONUS = {
+  side:`<div class="nblock"><div class="nh cy">CE QUE TU VOIS</div>
+      <p>Deux défauts minuscules, laissés courir pendant une longue traversée. En <span class="hl">bleu</span>,
+      un accéléromètre légèrement faux. En <span class="hlr">rouge</span>, un gyroscope qui tourne très
+      lentement sur lui-même sans qu'on le lui demande — on appelle ça une <b>dérive</b>.</p></div>
+    <div class="nblock"><div class="nh">CE QUE ÇA SIGNIFIE</div>
+      <p>Le réglage de Schuler <b>enferme</b> le défaut de l'accéléromètre dans l'oscillation de 84,4 minutes :
+      l'erreur qu'il provoque monte, redescend, et ne dépasse jamais un plafond de quelques kilomètres —
+      <b>même au bout d'un mois</b>. La dérive du gyroscope, elle, échappe à ce piège : elle décale petit à petit
+      la référence elle-même, et l'erreur monte en ligne droite, jour après jour.</p>
+      <p style="margin-top:12px">C'est pourquoi, sur une longue traversée sans repère extérieur,
+      <b>la qualité du gyroscope compte bien plus que celle de l'accéléromètre</b>.</p></div>
+    <div class="nblock defb"><p><span class="term">DÉRIVE</span> — le lent glissement involontaire
+      d'un gyroscope, qui fait tourner la référence d'orientation de quelques millièmes de degré par heure.</p></div>`,
+  ctl:[{k:'d', label:'Durée de la traversée', min:1, max:30, val:20,
+        fmt:v => v + (v>1?' jours':' jour'), ends:['1 jour','30 jours']}],
+  NABLA: 100*9.81e-6,          // 100 micro-g : petit defaut d'accelerometre
+  EPS  : 0.01*Math.PI/180/3600,// 0,01 °/h    : petite derive de gyroscope
+  draw(g, w, h, C){
+    g.fillStyle = '#050a0d'; g.fillRect(0,0,w,h);
+    const days = C.d, t1 = days*86400;
+    const L = 78, Rp = 22, TOPp = 52, B = 68;   // idem : graduations + bandeau du bas
+    // Solutions exactes de la boucle accordée (inutile d'intégrer sur 30 jours) :
+    //   defaut d'accelerometre : dx = (N/w²)(1 - cos wt)      -> BORNE
+    //   derive de gyroscope    : dx = -eR (t - sin(wt)/w)     -> RAMPE
+    const fA = (t) => (this.NABLA/(P.OMEGA*P.OMEGA))*(1-Math.cos(P.OMEGA*t))/1000;
+    const fG = (t) => this.EPS*P.R*(t - Math.sin(P.OMEGA*t)/P.OMEGA)/1000;
+    const ymax = Math.max(fG(t1)*1.15, 5);
+    const X = (t) => L + t/t1*(w-L-Rp), Y = (v) => h-B - v/ymax*(h-B-TOPp);
+
+    txt(g, 'ERREUR DE POSITION APRÈS ' + days + (days>1?' JOURS':' JOUR'), L, 26, 12.5, '#8aa6b2', 'left', FM);
+    txt(g, 'kilomètres', L, 44, 12, '#8aa6b2', 'left', FM);
+    g.strokeStyle = '#1c2b34'; g.strokeRect(L+.5, TOPp+.5, w-L-Rp-1, h-B-TOPp-1);
+    const stepV = niceStep(ymax, 4);
+    for (let v=0; v<=ymax*1.001; v+=stepV){
+      const yy = Y(v);
+      g.strokeStyle = v===0?'rgba(138,166,178,.4)':'rgba(138,166,178,.11)';
+      g.beginPath(); g.moveTo(L,yy+.5); g.lineTo(w-Rp,yy+.5); g.stroke();
+      txt(g, fmtN(v, stepV<1?1:0), L-8, yy+4, 12, '#8aa6b2', 'right', FM);
+    }
+    for (let d=0; d<=days; d += Math.max(1, Math.round(days/6))){
+      const x = X(d*86400);
+      g.strokeStyle = 'rgba(138,166,178,.09)'; g.beginPath(); g.moveTo(x+.5,TOPp); g.lineTo(x+.5,h-B); g.stroke();
+      txt(g, 'j'+d, x, h-B+18, 11.5, '#8aa6b2', 'center', FM);
+    }
+    // courbes
+    const plot = (f, col, wid) => { g.strokeStyle=col; g.lineWidth=wid; g.beginPath();
+      for (let i=0;i<=900;i++){ const t=t1*i/900, x=X(t), y=Y(f(t)); i?g.lineTo(x,y):g.moveTo(x,y);} g.stroke(); };
+    plot(fG, '#ff7a7a', 2.8);
+    plot(fA, '#4fe3ea', 2.4);
+
+    const lx = L+14, ly = TOPp+22, lw = w-Rp-lx-40;
+    g.fillStyle = '#ff7a7a'; g.fillRect(lx, ly-8, 22, 3);
+    txtFit(g, 'dérive du gyroscope (0,01 °/h) → ' + fmtN(fG(t1),0) + ' km', lx+30, ly-3, 13.5,
+           '#ff7a7a', 'left', FB, lw);
+    g.fillStyle = '#4fe3ea'; g.fillRect(lx, ly+16, 22, 3);
+    txtFit(g, 'défaut d\'accéléromètre → plafonne à ' + fmtN(2*this.NABLA/(P.OMEGA*P.OMEGA)/1000,1) + ' km',
+        lx+30, ly+21, 13.5, '#4fe3ea', 'left', FB, lw);
+    badge(g, 'la courbe bleue est collée à zéro : elle ne monte plus, quelle que soit la durée',
+          (L+w-Rp)/2, h-10, '#4fe3ea', 13, 'center', w-24);
+  }
+};
+
+const CHAPTERS = [CH0, CH1, CH2, CH3, CH4, CH5];
+// Les chapitres marqués « annexe » ne comptent pas dans la progression affichée.
+const NB_PRINCIPAUX = CHAPTERS.filter(c => !c.annexe).length;
+// Les bonus animés sont désignés par leur nom dans les chapitres, résolus ici :
+// cela évite d'avoir à déclarer BONUS avant les chapitres qui s'y réfèrent.
+const BONUS_PAR_NOM = { BONUS: BONUS, BONUS_VERT: BONUS_VERT };
+
+
+/* ---------- QUIZ DE FIN ---------------------------------------------------- */
+const QUIZ = [
+  {t:'qcm', q:"Que vaut la période de Schuler sur Terre ?",
+   o:["1,4 minute","84,4 minutes","24 heures","11 minutes"], a:1,
+   f:"T = 2π√(R/g) = 2π√(6 371 km / 9,81) ≈ 5 063 s, soit 84,4 minutes."},
+
+  {t:'qcm', q:"De quoi dépend cette période ?",
+   o:["De la masse du porteur","De la vitesse du navire","Uniquement du rayon et de la pesanteur de l'astre","De l'amplitude de l'oscillation"], a:2,
+   f:"Ni la masse, ni la vitesse, ni l'amplitude n'interviennent. C'est une propriété de l'astre : 108 minutes sur la Lune, 100 sur Mars."},
+
+  {t:'vf', q:"Un pendule <b>deux fois plus long</b> que le rayon de la Terre serait, lui aussi, insensible aux accélérations du porteur.",
+   a:false,
+   f:"Il n'existe qu'<b>un seul</b> réglage qui donne cette immunité : ℓ = R exactement. Deux fois plus long, le pendule oscille plus lentement mais redevient sensible aux manœuvres. C'est tout le sens du chapitre 4 : une seule position du curseur annule l'inclinaison, pas une plage."},
+
+  {t:'qcm', q:"Pourquoi un fil à plomb se trompe-t-il dès que le bateau accélère ?",
+   o:["Il est mal fabriqué","Il réagit trop lentement","Il ne peut pas distinguer la gravité d'une accélération","Il est perturbé par le magnétisme"], a:2,
+   f:"Aucun capteur ne le peut : c'est le principe d'équivalence. On ne résoudra donc jamais le problème avec un meilleur capteur — il faut l'idée de Schuler."},
+
+  {t:'num', q:"Sur Terre, combien de minutes dure l'aller-retour d'un pendule long de 1 600 km ?<span class=\'qzh\'>Rappel : T = 2π√(ℓ / g) — avec ℓ en mètres, g = 9,81 m/s², et le résultat en secondes.</span>",
+   a:42.3, tol:2.5, u:'minutes',
+   f:"T = 2π√(1 600 000 / 9,81) ≈ 2 538 s, soit 42,3 minutes — pratiquement la moitié de la période de Schuler, puisque 1 600 km est presque le quart du rayon terrestre et que la période varie comme la racine de la longueur."},
+
+  {t:'qcm', q:"Avec le bon réglage, que devient une erreur d'inclinaison de départ ?",
+   o:["Elle disparaît instantanément","Elle oscille en restant bornée","Elle grandit de plus en plus vite","Elle reste figée à sa valeur"], a:1,
+   f:"Elle ne disparaît pas : elle se replie en une oscillation lente de 84,4 minutes, qui ne dépasse jamais un plafond et revient à zéro."},
+
+  {t:'vf', q:"Livrée à elle-même, l'oscillation de Schuler s'amortit et l'erreur finit par disparaître.",
+   a:false,
+   f:"Elle est <b>bornée</b>, pas amortie : elle repasse par zéro à chaque cycle mais recommence indéfiniment. Pour la faire vraiment disparaître, il faut une information extérieure — un recalage."},
+
+  {t:'num', q:"Sur un astre de même rayon que la Terre, mais dont la pesanteur serait quatre fois plus faible, par combien la période serait-elle multipliée ?<span class=\'qzh\'>Aucun calcul de calculatrice n'est nécessaire : raisonne sur la formule.</span>",
+   a:2, tol:0.15, u:'fois',
+   f:"T = 2π√(R/g) : diviser g par 4 multiplie la période par √4 = 2. Elle passerait de 84,4 à environ 169 minutes."},
+
+  {t:'qcm', q:"Sur la Lune, la période de Schuler vaut 108 minutes — donc <i>plus</i> que sur Terre. Pourquoi ?",
+   o:["La Lune est plus petite, et un astre plus petit donne toujours une période plus longue",
+      "La pesanteur y est réduite bien plus fortement que le rayon",
+      "La Lune tourne plus lentement sur elle-même",
+      "Il n'y a pas d'atmosphère pour freiner le pendule"], a:1,
+   f:"C'est le rapport R/g qui compte. Le rayon lunaire est 3,7 fois plus petit — ce qui, seul, raccourcirait la période — mais la pesanteur y est 6 fois plus faible. Le rapport augmente, donc la période aussi."},
+
+  {t:'vf', q:"La période de Schuler est aussi celle d'un satellite qui ferait le tour de la Terre en rasant le sol.",
+   a:true,
+   f:"Exactement la même. La période orbitale s'écrit 2π√(R³/GM), et comme g = GM/R², elle se réduit à 2π√(R/g) : la formule de Schuler."},
+
+  {t:'vf', q:"Une centrale parfaitement accordée sur Schuler n'a plus jamais besoin d'être recalée.",
+   a:false,
+   f:"L'accord borne l'erreur venue des accéléromètres, mais il ne fait rien contre la <b>dérive des gyroscopes</b>, qui continue de s'accumuler jour après jour. Un recalage extérieur reste nécessaire de loin en loin."},
+
+  {t:'qcm', annexe:true, q:"Une centrale accordée sur Schuler, à l'arrêt à Brest, voit son erreur horizontale…",
+   o:["rester parfaitement nulle",
+      "osciller à 84,4 min, avec une enveloppe qui se referme et se rouvre toutes les ~32 h",
+      "osciller à 32 h, sans aucune vibration rapide",
+      "grandir régulièrement, sans jamais redescendre"], a:1,
+   f:"Deux horloges se superposent : la porteuse de Schuler à 84,4 minutes, et la précession de Foucault qui module son amplitude en 23,93 h / sin λ, soit environ 32 h à la latitude de Brest."},
+
+  {t:'vf', annexe:true, q:"La période de Foucault est la même partout sur Terre.",
+   a:false,
+   f:"Elle vaut 23,93 h divisées par le sinus de la latitude : 23,93 h au pôle, environ 32 h à Brest, et elle diverge à l'équateur — là, le plan de l'oscillation ne pivote plus du tout."},
+
+  {t:'qcm', q:"Sur une longue traversée, quel défaut coûte le plus cher ?",
+   o:["Un défaut d'accéléromètre","Une dérive de gyroscope","Les deux à égalité","Aucun des deux"], a:1,
+   f:"Le défaut d'accéléromètre est enfermé dans l'oscillation de Schuler, donc borné. La dérive du gyroscope, elle, décale la référence : l'erreur monte en ligne droite, jour après jour."}
+];
+
+const DOUX_G = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+function buildQuiz(){
+  const body = document.getElementById('quizBody');
+  body.innerHTML = '';
+  let score = 0, repondu = 0;
+
+  // Fin de partie : le score n'apparaît qu'une fois toutes les questions traitées.
+  function compter(bon){
+    if (bon) score++;
+    if (++repondu === QUIZ.length){
+      const s = document.createElement('div');
+      s.className = 'qzs';
+      s.textContent = 'Score : ' + score + ' / ' + QUIZ.length;
+      body.appendChild(s);
+      s.scrollIntoView({behavior: DOUX_G ? 'smooth' : 'auto', block:'nearest'});
+    }
+  }
+
+  QUIZ.forEach((Q, i) => {
+    const d = document.createElement('div');
+    d.className = 'qz';
+    const type = Q.t === 'vf' ? 'VRAI OU FAUX' : (Q.t === 'num' ? 'CALCUL' : 'QUESTION');
+    // Deux questions portent sur l'annexe : on le signale, pour ne pas pénaliser
+    // le lecteur qui s'est arrêté à la fin du parcours principal.
+    const marque = Q.annexe ? ' &nbsp;·&nbsp; <span style="color:var(--vi)">ANNEXE</span>' : '';
+    d.innerHTML = '<div class="qzn">' + type + ' &nbsp;·&nbsp; ' + (i+1) + ' / ' + QUIZ.length + marque + '</div>' +
+                  '<div class="qzq">' + Q.q + '</div>';
+    const fb = document.createElement('div');
+    fb.className = 'qzf'; fb.innerHTML = Q.f;
+
+    if (Q.t === 'vf'){
+      /* --- vrai / faux --- */
+      const row = document.createElement('div'); row.className = 'qzvf';
+      [['Vrai', true], ['Faux', false]].forEach(([lib, val]) => {
+        const b = document.createElement('button');
+        b.className = 'qzo'; b.textContent = lib;
+        b.addEventListener('click', () => {
+          if (d.dataset.fait) return;
+          d.dataset.fait = '1';
+          const tous = row.querySelectorAll('.qzo');
+          tous[Q.a ? 0 : 1].classList.add('ok');
+          if (val !== Q.a) b.classList.add('no');
+          fb.classList.add('on');
+          compter(val === Q.a);
+        });
+        row.appendChild(b);
+      });
+      d.appendChild(row);
+
+    } else if (Q.t === 'num'){
+      /* --- réponse à calculer, acceptée à une tolérance près --- */
+      const row = document.createElement('div'); row.className = 'qzrow';
+      const inp = document.createElement('input');
+      inp.type = 'text'; inp.className = 'qzi'; inp.placeholder = 'ta réponse';
+      const u = document.createElement('span'); u.className = 'qzu'; u.textContent = Q.u;
+      const b = document.createElement('button'); b.className = 'qzo qzval'; b.textContent = 'Valider';
+      const valider = () => {
+        if (d.dataset.fait) return;
+        const v = parseFloat(inp.value.replace(',', '.').replace(/\s/g, ''));
+        if (!isFinite(v)) { inp.focus(); return; }        // saisie vide ou illisible : on n'enregistre rien
+        d.dataset.fait = '1';
+        const bon = Math.abs(v - Q.a) <= Q.tol;
+        inp.classList.add(bon ? 'ok' : 'no');
+        inp.readOnly = true; b.disabled = true;
+        if (!bon) fb.innerHTML = 'Réponse attendue : <b>' + String(Q.a).replace('.', ',') + ' ' + Q.u +
+                                 '</b>.<br>' + Q.f;
+        fb.classList.add('on');
+        compter(bon);
+      };
+      b.addEventListener('click', valider);
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') valider(); });
+      row.appendChild(inp); row.appendChild(u); row.appendChild(b);
+      d.appendChild(row);
+
+    } else {
+      /* --- choix multiple --- */
+      Q.o.forEach((opt, j) => {
+        const b = document.createElement('button');
+        b.className = 'qzo'; b.textContent = opt;
+        b.addEventListener('click', () => {
+          if (d.dataset.fait) return;
+          d.dataset.fait = '1';
+          const tous = d.querySelectorAll('.qzo');
+          tous[Q.a].classList.add('ok');
+          if (j !== Q.a) b.classList.add('no');
+          fb.classList.add('on');
+          compter(j === Q.a);
+        });
+        d.appendChild(b);
+      });
+    }
+
+    d.appendChild(fb);
+    body.appendChild(d);
+  });
+
+  // Le quiz se rouvre toujours sur la question 1, même si le lecteur l'avait
+  // quitté plus bas : la position de défilement précédente est effacée.
+  body.scrollTop = 0;
+}
+
+/* ===========================================================================
+   PARTIE 4 — INTERFACE
+   =========================================================================== */
+const app = (function(){
+  const $ = id => document.getElementById(id);
+  let idx = 0, ctlVals = {}, bonusVals = {}, last = 0, bonusOpen = false, bonusObj = null;
+
+  // Respect de prefers-reduced-motion : uniquement sur les défilements animés.
+  const DOUX = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  /* Dimensions et contexte 2D mis en cache. Auparavant, chaque image lisait
+     clientWidth puis écrivait style.height : cette alternance lecture/écriture
+     obligeait le navigateur à recalculer la mise en page 60 fois par seconde.
+     Un ResizeObserver suffit à rafraîchir le cache quand le canvas change
+     réellement de taille ; la boucle d'animation ne fait plus que le lire. */
+  const canvasCache = new Map();
+
+  function mesureCanvas(id){
+    const c = $(id); if (!c) return null;
+    let e = canvasCache.get(id);
+    if (!e){ e = {c, g:c.getContext('2d'), w:0, h:0, lastW:-1}; canvasCache.set(id, e); }
+    const wcss = c.clientWidth;
+    if (wcss === e.lastW) return e;              // rien n'a bougé : aucune écriture de layout
+    e.lastW = wcss;
+    const dpr = window.devicePixelRatio || 1;
+    const hcss = Math.max(320, Math.min(520, Math.round(wcss*0.56)));
+    c.style.height = hcss + 'px';
+    c.width = Math.round(wcss*dpr); c.height = Math.round(hcss*dpr);
+    // Redimensionner un canvas réinitialise son contexte : la transformation DPR
+    // doit être réappliquée à chaque fois, pas seulement à la création.
+    e.g = c.getContext('2d');
+    e.g.setTransform(dpr,0,0,dpr,0,0);
+    e.w = wcss; e.h = hcss;
+    return e;
+  }
+
+  function cv(id){
+    let e = canvasCache.get(id);
+    // w vaut 0 tant que le canvas est masqué (bonus replié) : on retente alors,
+    // pour ne pas attendre le prochain passage de l'observateur.
+    if (!e || e.w === 0) e = mesureCanvas(id);
+    return e || {g:null, w:0, h:0};
+  }
+
+  /** Construit les curseurs / boutons déclarés par un chapitre. */
+  function buildControls(host, defs, vals, onInput, onButton){
+    host.innerHTML = '';
+    defs.forEach(d => {
+      if (d.type === 'button'){
+        const b = document.createElement('button');
+        b.textContent = d.label; b.style.width = '100%';
+        b.addEventListener('click', () => onButton && onButton(d.k));
+        host.appendChild(b);
+        return;
+      }
+      /* groupe de boutons exclusifs (ex. corps céleste) */
+      if (d.type === 'buttons'){
+        const wrap = document.createElement('div'); wrap.className = 'ctl';
+        const lab = document.createElement('div'); lab.className = 'lab';
+        lab.innerHTML = '<span class="n">'+d.label+'</span>';
+        wrap.appendChild(lab);
+        const row = document.createElement('div'); row.className = 'btnrow';
+        d.opts.forEach((o,i) => {
+          const b = document.createElement('button');
+          b.textContent = o.label;
+          if ((vals[d.k] || d.opts[0].k) === o.k) b.classList.add('primary');
+          b.addEventListener('click', () => {
+            vals[d.k] = o.k;
+            row.querySelectorAll('button').forEach(x => x.classList.remove('primary'));
+            b.classList.add('primary');
+            onButton && onButton(o.k);
+          });
+          row.appendChild(b);
+        });
+        if (!(d.k in vals)) vals[d.k] = d.opts[0].k;
+        wrap.appendChild(row); host.appendChild(wrap);
+        return;
+      }
+      if (!(d.k in vals)) vals[d.k] = d.val;
+      const wrap = document.createElement('div'); wrap.className = 'ctl';
+      wrap.innerHTML =
+        '<div class="lab"><span class="n">'+d.label+'</span><span class="v" id="v-'+host.id+'-'+d.k+'"></span></div>'+
+        '<input type="range" id="s-'+host.id+'-'+d.k+'" min="'+d.min+'" max="'+d.max+'" step="1" value="'+vals[d.k]+'">'+
+        '<div class="ends"><span>'+d.ends[0]+'</span><span>'+d.ends[1]+'</span></div>';
+      host.appendChild(wrap);
+      const s = $('s-'+host.id+'-'+d.k), lbl = $('v-'+host.id+'-'+d.k);
+      const refresh = () => { vals[d.k] = +s.value; lbl.textContent = d.fmt(+s.value); };
+      s.addEventListener('input', () => { refresh(); onInput && onInput(d.k); });
+      refresh();
+    });
+  }
+
+  /* ---------- chapitres ---------- */
+  function showChapter(i){
+    idx = Math.max(0, Math.min(CHAPTERS.length-1, i));
+    const C = CHAPTERS[idx];
+    $('chapNum').textContent = C.num;
+    $('chapTitle').textContent = C.title;
+    $('nVois').innerHTML = C.vois;
+    $('nSig').innerHTML  = C.sig;
+    $('nTry').innerHTML  = C.tryT;
+    $('nDef').innerHTML  = C.def;
+    $('nRecap').style.display = C.recap ? 'block' : 'none';
+    if (C.recap) $('nRecapT').innerHTML = C.recap;
+    $('formula').style.display = C.formula ? 'block' : 'none';
+
+    ctlVals = {};
+    buildControls($('controls'), C.ctl, ctlVals,
+      (k) => { if (C.onControl) C.onControl(ctlVals, k); if (C.updateFormula) C.updateFormula(ctlVals); },
+      (k) => { if (C.onButton) C.onButton(ctlVals, k); if (C.updateFormula) C.updateFormula(ctlVals); });
+
+    C.init(ctlVals);
+    if (C.updateFormula) C.updateFormula(ctlVals);
+
+    // La leçon se termine au dernier chapitre du parcours ; l'annexe vit après,
+    // atteignable seulement par un bouton dédié, jamais par « Suivant ».
+    const estAnnexe = !!C.annexe;
+    const finParcours = (idx === NB_PRINCIPAUX - 1);
+    const bout = finParcours || estAnnexe;
+    $('bPrev').disabled = idx === 0;
+    $('bNext').style.display    = bout ? 'none' : '';
+    $('bAnnexe').style.display  = finParcours ? '' : 'none';
+    $('bRestart').style.display = bout ? '' : 'none';
+    $('bQuiz').style.display    = bout ? '' : 'none';
+    $('bAppli').style.display   = bout ? '' : 'none';
+    $('navPos').textContent = estAnnexe ? 'annexe — hors parcours'
+                            : finParcours ? 'fin de la leçon · ' + NB_PRINCIPAUX + ' / ' + NB_PRINCIPAUX
+                            : (idx+1) + ' / ' + NB_PRINCIPAUX;
+    document.querySelectorAll('#dots button').forEach((d,j) => {
+      const cls = j === idx ? 'on' : (j < idx ? 'done' : '');
+      d.className = CHAPTERS[j].annexe ? ('annexe ' + cls).trim() : cls;
+      if (j === idx) d.setAttribute('aria-current', 'step'); else d.removeAttribute('aria-current');
+    });
+    // Bonus propre au chapitre : texte dédié, sauf au dernier chapitre où le
+    // bonus est l'expérience animée dont il est la suite directe.
+    // Le bonus se referme à chaque changement de chapitre : son contenu vient de
+    // changer, il doit être redécouvert plutôt que resté ouvert par inertie.
+    bonusOpen = false;
+    $('bonusBody').classList.remove('on');
+    $('bonusArrow').textContent = '▸';
+
+    // Deux chapitres ont désormais un bonus animé : on résout lequel, et on
+    // reconstruit ses commandes et son texte à chaque fois qu'il change.
+    const bObj = C.bonusCanvas ? BONUS_PAR_NOM[C.bonusCanvas] : null;
+    const anim = !!bObj;
+    $('bonusTitle').textContent = 'POUR ALLER PLUS LOIN — ' + C.bonusTitle;
+    $('bonusGrid').style.display = anim ? '' : 'none';
+    $('bonusText').style.display = anim ? 'none' : 'grid';
+    if (anim){
+      if (bObj !== bonusObj){ bonusObj = bObj; bonusVals = {}; buildControls($('controls2'), bObj.ctl, bonusVals); }
+      $('bonusSide').innerHTML = bObj.side;
+    } else {
+      $('bonusMain').innerHTML = C.bonusMain; $('bonusAside').innerHTML = C.bonusAside;
+    }
+    $('chapHard').classList.toggle('on', !!C.hard);
+    // Le canvas est décrit pour les lecteurs d'écran, faute de quoi il est muet.
+    $('cv').setAttribute('aria-label', C.num + ' — ' + C.title + '. ' +
+      C.vois.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim());
+    if (anim) $('cvB').setAttribute('aria-label', 'Bonus — ' + C.bonusTitle);
+
+    window.scrollTo({top:0, behavior: DOUX ? 'smooth' : 'auto'});
+  }
+
+  /* ---------- boucle d'animation ---------- */
+  function frame(now){
+    // Onglet masqué : rien à simuler ni à dessiner, mais on garde la boucle vivante.
+    // Au retour, last est remis à zéro pour ne pas absorber d'un coup tout le temps écoulé.
+    if (document.hidden){ last = 0; requestAnimationFrame(frame); return; }
+    const dt = last ? Math.min((now-last)/1000, 0.05) : 0;
+    last = now;
+    const C = CHAPTERS[idx];
+    if (dt > 0) C.step(dt, ctlVals);
+    const S = cv('cv');
+    if (S.w > 0) C.draw(S.g, S.w, S.h, ctlVals);
+    if (bonusOpen && bonusObj){
+      const B = cv('cvB');
+      if (B.w > 0) bonusObj.draw(B.g, B.w, B.h, bonusVals);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function init(){
+    // pastilles de progression
+    const dots = $('dots');
+    CHAPTERS.forEach((c,i) => {
+      // <button> et non <i> : la navigation par chapitre doit être atteignable au clavier.
+      const d = document.createElement('button');
+      d.type = 'button';
+      d.title = c.num + ' — ' + c.title;
+      d.setAttribute('aria-label', (c.annexe ? 'Annexe' : 'Chapitre ' + (i+1)) + ' — ' + c.title);
+      if (c.annexe) d.classList.add('annexe');
+      d.addEventListener('click', () => showChapter(i));
+      dots.appendChild(d);
+    });
+
+    $('bPrev').addEventListener('click', () => showChapter(idx-1));
+    $('bNext').addEventListener('click', () => showChapter(idx+1));
+    $('bRestart').addEventListener('click', () => showChapter(0));
+    $('bAnnexe').addEventListener('click', () => showChapter(NB_PRINCIPAUX));
+
+    // --- overlays de fin ---
+    const ouvrir  = id => document.getElementById(id).classList.add('on');
+    const fermer  = id => document.getElementById(id).classList.remove('on');
+    const ouvert  = () => document.querySelector('.ov.on');
+    $('bQuiz').addEventListener('click',  () => { buildQuiz(); ouvrir('ovQuiz'); });
+    $('bAppli').addEventListener('click', () => ouvrir('ovAppli'));
+    document.querySelectorAll('[data-close]').forEach(b =>
+      b.addEventListener('click', () => fermer(b.dataset.close)));
+    document.querySelectorAll('.ov').forEach(o =>
+      o.addEventListener('click', e => { if (e.target === o) fermer(o.id); }));
+    window.addEventListener('keydown', e => {
+      if (e.target.tagName === 'INPUT') return;
+      // Un overlay ouvert capte le clavier : Échap le ferme, et les flèches ne
+      // doivent pas changer de chapitre derrière lui.
+      const o = document.querySelector('.ov.on');
+      if (o){ if (e.key === 'Escape') o.classList.remove('on'); return; }
+      if (e.key === 'ArrowLeft')  showChapter(idx-1);
+      if (e.key === 'ArrowRight') showChapter(idx+1);
+    });
+
+    $('bonusHead').addEventListener('click', () => {
+      bonusOpen = !bonusOpen;
+      $('bonusBody').classList.toggle('on', bonusOpen);
+      $('bonusArrow').textContent = bonusOpen ? '▾' : '▸';
+    });
+
+    // Le cache des canvas n'est rafraîchi que sur redimensionnement réel.
+    ['cv','cvB'].forEach(id => {
+      const c = $(id); if (!c) return;
+      mesureCanvas(id);
+      if (window.ResizeObserver) new ResizeObserver(() => mesureCanvas(id)).observe(c);
+    });
+    // Repli pour les navigateurs sans ResizeObserver.
+    if (!window.ResizeObserver)
+      window.addEventListener('resize', () => canvasCache.forEach((e, id) => mesureCanvas(id)));
+
+    showChapter(0);
+    requestAnimationFrame(frame);
+  }
+
+  return {init};
+})();
+
+app.init();
+</script>
+
+<script>
+/* ── Plein écran au lancement ───────────────────────
+   Les navigateurs bloquent le plein écran sans geste utilisateur :
+   on le déclenche donc au tout premier clic/appui de touche.
+   Touche F = basculer plein écran / fenêtré. */
+(function(){
+  function goFS(){
+    const el=document.documentElement;
+    if(!document.fullscreenElement&&el.requestFullscreen)el.requestFullscreen().catch(()=>{});
+  }
+  /* ── Le plein ecran AUTOMATIQUE ne vaut que pour le fichier ouvert SEUL ────
+     Ouverte depuis la page d'accueil, cette simulation vit dans un cadre. Le
+     declenchement au premier clic y faisait passer LE CADRE en plein ecran : le
+     bouton « Reviens au prisme » et le decompte de l'essai disparaissaient d'un
+     coup, au premier curseur qu'on touchait, et il fallait Echap pour les
+     retrouver. Le comportement garde tout son sens pour le fichier ouvert
+     directement — sur cle, en amphi — ou il n'y a rien d'autre a l'ecran : on
+     distingue donc les deux cas.
+     Si la question ne peut pas etre tranchee (origine opaque sous `file://`,
+     l'acces a `window.top` leve alors une exception), on suppose le cadre : se
+     tromper dans ce sens ne coute qu'un plein ecran non demande en moins.
+     La touche F, elle, marche dans les deux cas — c'est une demande explicite,
+     jamais une surprise. */
+  var seul = (function(){ try { return window.self === window.top; } catch(e){ return false; } })();
+  if (seul){
+    var once = function(){
+      goFS();
+      window.removeEventListener('pointerdown',once,true);
+      window.removeEventListener('keydown',once,true);
+    };
+    window.addEventListener('load',function(){ setTimeout(goFS,80); });
+    window.addEventListener('pointerdown',once,true);
+    window.addEventListener('keydown',once,true);
+  }
+  window.addEventListener('keydown',e=>{
+    if((e.key==='f'||e.key==='F')&&!(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')){
+      if(document.fullscreenElement)document.exitFullscreen();else goFS();
+    }
+  });
+})();
+</script>
+
+<!-- ══ BRIDAGE ══════════════════════════════════════════════════════════════
+     Sans `?complet=1` dans l'adresse, cette simulation s'ouvre BRIDÉE. La page
+     d'accueil ajoute ce paramètre pendant un essai gratuit. C'est la seule voie
+     possible depuis une clé USB : chaque fichier y est une origine opaque, la
+     page mère ne peut pas scripter ce document.
+
+     PRINCIPE : la version bridée est une VITRINE. On montre le phénomène en
+     entier — c'est lui qui convainc — et on n'autorise rien. Les commandes
+     restent à leur place, grisées, sens interdit au curseur, et toute tentative
+     répond ce qu'elle a de réservé.
+     Deux listes le complètent, propres à chaque simulation :
+       VERROU — les BOUTONS à neutraliser. Les boutons ne le sont pas en bloc :
+                ceux qui font naviguer doivent vivre, sinon la vitrine ne se
+                parcourt plus. Seuls les modes qui ont de la valeur sont fermés.
+       MASQUE — ce qui ne doit pas même être LU : un texte de cours se copie
+                d'un coup d'œil, il ne suffit pas de le rendre inerte.
+     Une note prend la place de ce qui est masqué : l'absence est nommée là où
+     elle se constate.
+
+     Ce n'est pas une protection — le paramètre se devine, le fichier se lit.
+     C'est une limite de courtoisie, faite pour qu'on ait envie de la lever.
+     ═══════════════════════════════════════════════════════════════════════ -->
+<script>
+(function(){
+  if (/(?:^|[?&])complet=1(?:&|$)/.test(location.search)) return;
+  var GARDE  = [];
+  var VERROU = ["#bAppli", "#bAnnexe", "#bQuiz", "#bRestart"];
+  var MASQUE = ["#narr", "#bonus"];
+
+  var bulle = null, minuteur = 0, dernier = 0;
+  function signale(texte){
+    var t = Date.now();
+    if (t - dernier < 900) return;
+    dernier = t;
+    if (!bulle){
+      bulle = document.createElement('div');
+      bulle.id = 'messageBride';
+      bulle.style.cssText = 'position:fixed;left:50%;bottom:58px;'
+        + 'transform:translateX(-50%) translateY(8px);'
+        + 'z-index:2147483002;max-width:min(30rem,86vw);text-align:center;'
+        + 'font:400 12px/1.6 ui-monospace,monospace;letter-spacing:.05em;color:#dcdce0;'
+        + 'background:rgba(10,11,14,.95);border:1px solid #33363f;border-radius:9px;'
+        + 'padding:12px 16px;pointer-events:none;opacity:0;'
+        + 'transition:opacity .22s ease, transform .22s ease;';
+      document.body.appendChild(bulle);
+    }
+    bulle.textContent = texte;
+    void bulle.offsetWidth;
+    bulle.style.opacity = '1';
+    bulle.style.transform = 'translateX(-50%) translateY(0)';
+    clearTimeout(minuteur);
+    minuteur = setTimeout(function(){
+      bulle.style.opacity = '0';
+      bulle.style.transform = 'translateX(-50%) translateY(8px)';
+    }, 2600);
+  }
+
+  function clavier(e){
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Tab' || e.key === 'Shift') return;
+    e.stopImmediatePropagation();
+    if (e.type === 'keydown' && !e.repeat){
+      signale('Raccourcis clavier reserves a la version complete — essai gratuit sur la page d’accueil.');
+    }
+  }
+
+  function estGarde(el){
+    for (var k = 0; k < GARDE.length; k++){
+      try { if (el.matches(GARDE[k])) return true; } catch(e){}
+    }
+    return false;
+  }
+  function verrouille(el, curseur){
+    el.setAttribute('data-bride', '1');
+    if ('disabled' in el) el.disabled = true;
+    el.style.cursor = curseur;
+    el.style.opacity = '0.55';
+    el.title = 'Reserve a la version complete';
+    el.className += ' verrouBride';
+  }
+
+  function bride(){
+    /* Les commandes : visibles, grisées, inertes. */
+    var cmds = document.querySelectorAll('input, select, textarea');
+    for (var c = 0; c < cmds.length; c++){
+      var el = cmds[c];
+      if (estGarde(el) || el.getAttribute('data-bride')) continue;
+      el.setAttribute('data-bride', '1');
+      el.disabled = true;
+      el.style.cursor = 'not-allowed';
+      var b = el.closest('.control, .ctrl, .slider, .param, label') || el.parentElement || el;
+      b.className += ' verrouBride';
+      b.style.opacity = '0.55';
+      b.style.cursor = 'not-allowed';
+      b.title = 'Reserve a la version complete';
+    }
+    /* Les boutons nommément fermés. */
+    for (var v = 0; v < VERROU.length; v++){
+      try {
+        var lot = document.querySelectorAll(VERROU[v]);
+        for (var i = 0; i < lot.length; i++){
+          if (!lot[i].getAttribute('data-bride')) verrouille(lot[i], 'not-allowed');
+        }
+      } catch(e){}
+    }
+    /* Ce qui ne doit pas être lu. Une note prend la place du premier bloc
+       masqué : disparaître sans rien dire passerait pour une panne. */
+    var premier = null;
+    for (var m = 0; m < MASQUE.length; m++){
+      try {
+        var q = document.querySelectorAll(MASQUE[m]);
+        for (var n = 0; n < q.length; n++){
+          if (q[n].style.display === 'none') continue;
+          if (!premier) premier = q[n];
+          q[n].style.display = 'none';
+        }
+      } catch(e){}
+    }
+    if (premier && !document.getElementById('noteBride')){
+      var note = document.createElement('div');
+      note.id = 'noteBride';
+      note.style.cssText = 'margin:16px 0;padding:16px;border:1px solid #24262d;'
+        + 'border-radius:10px;background:rgba(255,255,255,.02);'
+        + 'font:400 12px/1.7 ui-monospace,monospace;color:#8b8f99;letter-spacing:.04em;';
+      note.innerHTML = "<strong style='display:block;letter-spacing:.2em;color:#c4c8d2;"
+        + "margin-bottom:8px;font-weight:400;'>VERSION BRIDÉE</strong>"
+        + "Le texte du cours, les modules d’analyse et les compléments "
+        + "appartiennent à la version complète.<br><br>"
+        + "Un essai gratuit de 10 minutes l’ouvre entièrement, depuis la page "
+        + "d’accueil du site.";
+      premier.parentNode.insertBefore(note, premier);
+    }
+  }
+
+  document.addEventListener('click', function(e){
+    var t = (e.target && e.target.closest) ? e.target.closest('.verrouBride') : null;
+    if (t){
+      signale('Reserve a la version complete — essai gratuit sur la page d’accueil.');
+    }
+  }, true);
+
+  function filigrane(){
+    if (document.getElementById('filigraneBride')) return;
+    var svg = "<svg xmlns='http://www.w3.org/2000/svg' width='460' height='300'>"
+      + "<text x='18' y='170' transform='rotate(-26 230 150)' "
+      + "font-family='ui-monospace,monospace' font-size='27' letter-spacing='7' "
+      + "fill='%23ffffff' fill-opacity='0.055'>VERSION BRID%C3%89E</text></svg>";
+    var d = document.createElement('div');
+    d.id = 'filigraneBride';
+    d.style.cssText = 'position:fixed;inset:0;z-index:2147483000;pointer-events:none;'
+      + 'background-image:url("data:image/svg+xml,' + svg + '");background-repeat:repeat;';
+    document.body.appendChild(d);
+  }
+  function ruban(){
+    if (document.getElementById('rubanBride')) return;
+    var d = document.createElement('div');
+    d.id = 'rubanBride';
+    d.textContent = 'VERSION BRIDEE · ESSAI GRATUIT SUR LE SITE';
+    d.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:2147483001;'
+      + 'font:400 10px/1 ui-monospace,monospace;letter-spacing:.2em;'
+      + 'color:#9aa0ab;background:rgba(6,7,9,.92);border:1px solid #2a2d34;'
+      + 'border-radius:6px;padding:8px 11px;pointer-events:none;';
+    document.body.appendChild(d);
+  }
+
+  function demarre(){
+    try { bride(); filigrane(); ruban(); } catch(e){}
+    window.addEventListener('keydown', clavier, true);
+    window.addEventListener('keypress', clavier, true);
+    window.addEventListener('keyup', clavier, true);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarre);
+  else demarre();
+  /* Certains éléments naissent après coup — chapitres, panneaux ouverts à la
+     demande : on repasse régulièrement, sans retraiter ce qui l'a déjà été. */
+  setInterval(function(){ try { bride(); } catch(e){} }, 2000);
+})();
+</script>
+<!-- ══ CADRE ET PLEIN ÉCRAN ═══════════════════════════════════════════════════
+     Deux corrections, toutes deux liées au plein écran.
+     ═══════════════════════════════════════════════════════════════════════ -->
+<script>
+(function(){
+  "use strict";
+
+  var enCadre = false;
+  try { enCadre = window.parent !== window; } catch(e){ enCadre = true; }
+
+  /* 1. DANS LE CADRE DU SITE, PAS DE PLEIN ÉCRAN.
+        La simulation le demandait au tout premier clic. L'écran entier lui
+        revenait alors — barre du site comprise — et le bouton « reviens au
+        prisme » disparaissait avec elle, sans plus aucun moyen de revenir.
+        Ouverte seule, par un double-clic sur son fichier, la simulation garde
+        exactement son comportement d'avant : le plein écran au premier clic. */
+  if (enCadre){
+    var refus = function(){
+      return Promise.reject(new Error('plein écran désactivé dans le cadre'));
+    };
+    try { Element.prototype.requestFullscreen = refus; } catch(e){}
+    try { Element.prototype.webkitRequestFullscreen = function(){}; } catch(e){}
+  }
+
+  /* 2. FILET POUR LES CANEVAS.
+        Chaque simulation redimensionne ses canevas sur l'événement `resize` :
+
+            W = cv.width = cv.offsetWidth;
+
+        Or, pendant la bascule en plein écran, la boîte de l'élément passe par
+        une hauteur nulle. Si `resize` tombe à cet instant, le canevas est fixé
+        à 0×0 — et comme aucun autre `resize` ne suit, plus rien n'est jamais
+        redessiné : le montage optique disparaît pour de bon.
+
+        On ne touche pas à leur logique de dimensionnement, on lui redonne
+        simplement l'occasion de s'exécuter une fois la mise en page stabilisée.
+        Un `resize` de plus est sans effet sur un gestionnaire correct. */
+  var reveille = function(){ window.dispatchEvent(new Event('resize')); };
+
+  var repare = function(){
+    /* deux images pour laisser la mise en page se poser, puis deux filets
+       tardifs pour les machines lentes */
+    requestAnimationFrame(function(){ requestAnimationFrame(reveille); });
+    setTimeout(reveille, 150);
+    setTimeout(reveille, 500);
+  };
+
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach(function(n){
+    document.addEventListener(n, repare);
+  });
+
+  /* Dernier recours : certaines bascules ne produisent aucun `resize`. On
+     surveille alors la boîte du document elle-même. Le garde sur la hauteur
+     évite de relancer l'observateur en boucle. */
+  if (window.ResizeObserver){
+    var derniere = 0;
+    new ResizeObserver(function(){
+      var h = document.documentElement.clientHeight;
+      if (h && h !== derniere){ derniere = h; reveille(); }
+    }).observe(document.documentElement);
+  }
+})();
+</script>
+
+</body>
+</html>

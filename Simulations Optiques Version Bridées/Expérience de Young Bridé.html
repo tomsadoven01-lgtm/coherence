@@ -1,0 +1,2881 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Expérience de Young - Simulation par Tom Sadoven</title>
+<style>
+:root {
+  --bg:        #05070e;
+  --panel:     #090c18;
+  --border:    #1a2438;
+  --accent:    #38c4ff;
+  --accent2:   #a855f7;
+  --accent3:   #f97316;
+  --text:      #c8d8f0;
+  --muted:     #3d5070;
+  --label:     #7a96c0;
+  --danger:    #ff4d6d;
+  --success:   #22d3a4;
+  --font-mono: 'JetBrains Mono','Fira Mono','Courier New',monospace;
+  --font-ui:   'Sora','Segoe UI',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--font-ui);display:flex;height:100vh;overflow:hidden}
+
+/* ── Canvas ── */
+#canvas-wrap{flex:1;position:relative;overflow:hidden;background:radial-gradient(ellipse at 35% 50%,#080e20 0%,#05070e 70%)}
+#canvas-wrap::before{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(56,196,255,.025)1px,transparent 1px),linear-gradient(90deg,rgba(56,196,255,.025)1px,transparent 1px);background-size:40px 40px;pointer-events:none}
+#main-canvas{display:block;width:100%;height:100%;cursor:crosshair}
+
+/* ── Shortcuts (style Sagnac) ── */
+.shortcuts{position:absolute;top:14px;left:16px;display:flex;flex-direction:column;gap:4px;pointer-events:none;z-index:10}
+.sc{display:flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:11px;padding:3px 8px 3px 4px;border-radius:4px;background:rgba(9,12,24,.5);border:1px solid rgba(26,36,56,.7);backdrop-filter:blur(3px);opacity:.85}
+.sc kbd{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:4px;background:rgba(255,255,255,.06);border:1px solid;font-family:var(--font-mono);font-size:11px;font-weight:600}
+.sc .lbl{font-size:10.5px;letter-spacing:.03em}
+.sc-t kbd{color:#38c4ff;border-color:rgba(56,196,255,.45);box-shadow:0 0 6px rgba(56,196,255,.25)}    .sc-t .lbl{color:#8fd5f5}
+.sc-a kbd{color:#a855f7;border-color:rgba(168,85,247,.45);box-shadow:0 0 6px rgba(168,85,247,.25)}    .sc-a .lbl{color:#c9a7f5}
+.sc-p kbd{color:#f97316;border-color:rgba(249,115,22,.45);box-shadow:0 0 6px rgba(249,115,22,.25)}    .sc-p .lbl{color:#f7c18a}
+.sc-g kbd{color:#22d3a4;border-color:rgba(34,211,164,.45);box-shadow:0 0 6px rgba(34,211,164,.25)}    .sc-g .lbl{color:#8de6c9}
+.sc-q kbd{color:#fbbf24;border-color:rgba(251,191,36,.45);box-shadow:0 0 6px rgba(251,191,36,.25)}    .sc-q .lbl{color:#f5d98a}
+.sc-x kbd{color:#ff4d6d;border-color:rgba(255,77,109,.45);box-shadow:0 0 6px rgba(255,77,109,.25)}    .sc-x .lbl{color:#f5a8b6}
+.sc-c kbd{color:#60a5fa;border-color:rgba(96,165,250,.45);box-shadow:0 0 6px rgba(96,165,250,.25)}    .sc-c .lbl{color:#a8c8f5}
+.sc-d kbd{color:#fb923c;border-color:rgba(251,146,60,.45);box-shadow:0 0 6px rgba(251,146,60,.25)}    .sc-d .lbl{color:#f5b988}
+.sc-s kbd{color:#10b981;border-color:rgba(16,185,129,.45);box-shadow:0 0 6px rgba(16,185,129,.25)}    .sc-s .lbl{color:#7dd3b3}
+.sc-help kbd{color:#e0e8ff;border-color:rgba(224,232,255,.35);box-shadow:0 0 6px rgba(224,232,255,.2)} .sc-help .lbl{color:#c8d8f0}
+.sc-esc kbd{color:#7a96c0;border-color:rgba(122,150,192,.4);box-shadow:none;min-width:34px;font-size:10px} .sc-esc .lbl{color:#7a96c0}
+
+#credit{position:absolute;bottom:14px;left:16px;font-size:11px;font-family:var(--font-mono);color:var(--muted);letter-spacing:.04em;pointer-events:none;user-select:none;opacity:.6;line-height:1.55;max-width:560px}
+#credit em{font-style:normal;color:var(--accent);opacity:.85}
+#credit .credit-sub{display:block;font-size:10px;opacity:0.75;margin-top:2px}
+
+/* anim badge */
+#anim-badge{position:absolute;top:14px;right:16px;display:none;align-items:center;gap:8px;background:rgba(56,196,255,.1);border:1px solid rgba(56,196,255,.3);border-radius:6px;padding:5px 12px 5px 8px;pointer-events:none}
+#anim-badge.active{display:flex}
+.anim-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:apulse 1s ease-in-out infinite}
+@keyframes apulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.6)}}
+.anim-text{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-family:var(--font-mono)}
+
+/* quantum badge */
+#quantum-badge{position:absolute;top:14px;right:160px;display:none;align-items:center;gap:8px;background:rgba(34,211,164,.1);border:1px solid rgba(34,211,164,.3);border-radius:6px;padding:5px 12px 5px 8px;pointer-events:none}
+#quantum-badge.active{display:flex}
+.q-dot{width:7px;height:7px;border-radius:50%;background:var(--success);animation:apulse 1.4s ease-in-out infinite}
+.q-text{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--success);font-family:var(--font-mono)}
+
+/* delta display flottant */
+#delta-display{position:absolute;bottom:20px;right:20px;background:rgba(9,12,24,.92);border:1px solid rgba(56,196,255,.25);border-radius:10px;padding:12px 16px;font-family:var(--font-mono);font-size:11px;min-width:200px;pointer-events:none;backdrop-filter:blur(4px)}
+#delta-display .dd-title{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+#delta-display .dd-row{display:flex;justify-content:space-between;margin-bottom:4px;gap:12px}
+#delta-display .dd-key{color:var(--label)}
+#delta-display .dd-val{color:var(--accent);font-weight:600}
+#delta-display .dd-type{margin-top:8px;padding:5px 10px;border-radius:5px;text-align:center;font-size:11px;font-weight:700;letter-spacing:.06em}
+#delta-display .dd-type.bright{background:rgba(56,196,255,.12);color:var(--accent);border:1px solid rgba(56,196,255,.3)}
+#delta-display .dd-type.dark{background:rgba(255,77,109,.1);color:var(--danger);border:1px solid rgba(255,77,109,.25)}
+#delta-display .dd-type.partial{background:rgba(249,115,22,.1);color:var(--accent3);border:1px solid rgba(249,115,22,.25)}
+
+/* tuteur pointer */
+#tuteur-pointer{position:absolute;display:none;pointer-events:none;z-index:50}
+#tuteur-pointer.active{display:block}
+#tuteur-circle{width:36px;height:36px;border:2px solid var(--accent3);border-radius:50%;background:rgba(249,115,22,.12);transform:translate(-50%,-50%);animation:pulse-ring 1.4s ease-out infinite}
+@keyframes pulse-ring{0%{box-shadow:0 0 0 0 rgba(249,115,22,.5)}70%{box-shadow:0 0 0 12px rgba(249,115,22,0)}100%{box-shadow:0 0 0 0 rgba(249,115,22,0)}}
+
+/* ── Panel ── */
+#panel{width:330px;background:var(--panel);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.panel-header{padding:20px 20px 14px;border-bottom:1px solid var(--border);background:linear-gradient(135deg,#0c1628 0%,#08101e 100%);flex-shrink:0}
+.panel-header h1{font-size:13px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--accent)}
+.panel-header p{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.5}
+.year-badge{display:inline-block;margin-top:7px;font-size:9px;font-family:var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--accent2);border:1px solid rgba(168,85,247,.3);border-radius:4px;padding:2px 8px}
+
+.section{padding:15px 20px;border-bottom:1px solid var(--border)}
+.section-title{font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+.control-row{margin-bottom:14px}
+.control-label{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px}
+.control-label span:first-child{font-size:12px;color:var(--label)}
+.control-value{font-family:var(--font-mono);font-size:12px;color:var(--accent);font-weight:600}
+
+/* tooltip sur label */
+.control-label span:first-child[title]{cursor:help;border-bottom:1px dashed var(--muted)}
+
+input[type=range]{-webkit-appearance:none;width:100%;height:4px;background:var(--border);border-radius:2px;outline:none;cursor:pointer;transition:background .2s}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px rgba(56,196,255,.5);cursor:pointer;transition:transform .15s}
+input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.25)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--accent);border:none;cursor:pointer}
+
+.physics-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.phy-card{background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:6px;padding:10px 12px}
+.phy-card.full{grid-column:span 2}
+.phy-card.accent-card{border-color:rgba(56,196,255,.25);background:rgba(56,196,255,.05)}
+.phy-card .phy-label{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.phy-card .phy-val{font-family:var(--font-mono);font-size:13px;font-weight:600;color:var(--text)}
+.phy-card .phy-val.hi{color:var(--accent)}
+.phy-card .phy-val.warn{color:var(--danger)}
+
+/* cursor info live */
+.cursor-live{background:rgba(249,115,22,.06);border:1px solid rgba(249,115,22,.2);border-radius:6px;padding:10px 12px;grid-column:span 2}
+.cursor-live .phy-label{color:rgba(249,115,22,.8)}
+.cursor-live .phy-val{font-size:12px}
+
+.toggle-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px;font-size:12px;color:var(--label)}
+.toggle{position:relative;width:34px;height:18px;cursor:pointer}
+.toggle input{opacity:0;width:0;height:0}
+.toggle-track{position:absolute;inset:0;background:var(--border);border-radius:9px;transition:background .2s}
+.toggle input:checked+.toggle-track{background:var(--accent2)}
+.toggle-thumb{position:absolute;top:2px;left:2px;width:14px;height:14px;background:#fff;border-radius:50%;transition:transform .2s}
+.toggle input:checked~.toggle-thumb{transform:translateX(16px)}
+
+/* wl */
+.wl-slider-wrap{position:relative;padding:4px 0 16px}
+#wl-gradient-bar{height:8px;border-radius:4px;margin-bottom:8px;background:linear-gradient(to right,#8b00ff,#4400aa,#0044ff,#0099ff,#00ddaa,#00ff44,#aaff00,#ffee00,#ffaa00,#ff6600,#ff2200);background-size:320px}
+
+/* calculatrice */
+.calc-box{background:rgba(56,196,255,.04);border:1px solid rgba(56,196,255,.18);border-radius:8px;padding:12px 14px;margin-top:4px}
+.calc-box .calc-title{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.calc-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;align-items:center}
+.calc-field{display:flex;flex-direction:column;gap:3px}
+.calc-field label{font-size:9px;color:var(--muted);letter-spacing:.08em}
+.calc-field input{background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:4px;padding:5px 7px;font-family:var(--font-mono);font-size:11px;color:var(--accent);outline:none;width:100%;transition:border-color .2s}
+.calc-field input:focus{border-color:rgba(56,196,255,.5)}
+.calc-field input.solved{border-color:rgba(34,211,164,.5);background:rgba(34,211,164,.06);color:var(--success)}
+.calc-op{text-align:center;font-size:14px;color:var(--muted);font-family:var(--font-mono)}
+.calc-solve-row{grid-column:span 3;display:flex;gap:6px;margin-top:4px}
+.calc-solve-btn{flex:1;padding:6px;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;background:rgba(56,196,255,.1);border:1px solid rgba(56,196,255,.3);border-radius:5px;color:var(--accent);cursor:pointer;font-family:var(--font-mono);transition:background .2s}
+.calc-solve-btn:hover{background:rgba(56,196,255,.2)}
+.calc-solve-btn.active{background:rgba(56,196,255,.22);border-color:var(--accent)}
+.calc-result{grid-column:span 3;font-size:11px;font-family:var(--font-mono);color:var(--success);min-height:16px;text-align:center}
+
+/* boutons action panel */
+.panel-actions{display:flex;gap:6px;padding:14px 20px;flex-wrap:wrap}
+.pa-btn{flex:1;min-width:60px;padding:8px 4px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:6px;color:var(--muted);cursor:pointer;font-family:var(--font-mono);transition:all .2s;text-align:center}
+.pa-btn:hover{background:rgba(255,255,255,.08);color:var(--text)}
+.pa-btn.active{background:rgba(56,196,255,.12);border-color:rgba(56,196,255,.3);color:var(--accent)}
+.pa-btn.quantum-btn{border-color:rgba(34,211,164,.3)}
+.pa-btn.quantum-btn.active{background:rgba(34,211,164,.1);color:var(--success)}
+
+.panel-footer{margin-top:auto;padding:12px 20px;font-size:10px;color:var(--muted);border-top:1px solid var(--border);line-height:1.8}
+.panel-footer kbd{font-size:9px;border:1px solid #1e2d4a;border-radius:3px;padding:1px 5px;font-family:monospace;color:var(--accent)}
+
+/* ═══ OVERLAY BASE ═══ */
+.overlay{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(3,5,12,.9);backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity .28s ease}
+.overlay.visible{opacity:1;pointer-events:all}
+.modal{width:100%;max-width:820px;max-height:calc(100vh - 40px);background:#07091a;border:1px solid #1a2848;border-radius:14px;display:flex;flex-direction:column;box-shadow:0 40px 100px rgba(0,0,0,.85),0 0 0 1px rgba(56,196,255,.06);transform:translateY(16px) scale(.98);transition:transform .28s cubic-bezier(.22,1,.36,1);overflow:hidden}
+.overlay.visible .modal{transform:translateY(0) scale(1)}
+
+/* ═══ INFO ═══ */
+.info-header{flex-shrink:0;padding:20px 24px 16px;border-bottom:1px solid #1a2848;background:linear-gradient(135deg,#0c1a30 0%,#07091a 100%);display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.info-header-left{display:flex;align-items:center;gap:14px}
+.info-header-icon{width:40px;height:40px;border-radius:10px;background:rgba(56,196,255,.1);border:1px solid rgba(56,196,255,.2);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.info-header-text h2{font-size:14px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin-bottom:3px}
+.info-header-text p{font-size:11px;color:var(--muted);line-height:1.4}
+.info-tabs{flex-shrink:0;display:flex;gap:2px;padding:10px 24px 0;border-bottom:1px solid #1a2848;background:#07091a;overflow-x:auto;scrollbar-width:none}
+.info-tabs::-webkit-scrollbar{display:none}
+.info-tab{padding:8px 14px 9px;font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--muted);cursor:pointer;border-radius:6px 6px 0 0;border:1px solid transparent;border-bottom:none;background:transparent;white-space:nowrap;transition:color .15s;position:relative;bottom:-1px;user-select:none}
+.info-tab:hover{color:var(--text)}
+.info-tab.active{color:var(--accent);background:#07091a;border-color:#1a2848;border-bottom-color:#07091a}
+.info-body{flex:1;overflow-y:auto;padding:22px 24px 28px;scrollbar-width:thin;scrollbar-color:#1a2848 transparent}
+.info-pane{display:none;flex-direction:column;gap:18px}
+.info-pane.active{display:flex}
+.info-card{background:rgba(255,255,255,.022);border:1px solid #192438;border-radius:10px;overflow:hidden}
+.info-card-header{display:flex;align-items:center;gap:12px;padding:13px 18px;border-bottom:1px solid #192438;background:rgba(255,255,255,.018);flex-wrap:wrap}
+.info-icon{width:32px;height:32px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.info-card-header h3{font-size:12.5px;font-weight:600;color:var(--text);flex:1;min-width:0}
+.info-tag{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);border:1px solid #1e2d4a;border-radius:4px;padding:2px 8px;white-space:nowrap;flex-shrink:0}
+.info-card-body{padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.info-simple{font-size:13px;color:var(--text);line-height:1.8}
+.info-simple strong{color:var(--accent);font-weight:600}
+.info-simple em{color:var(--label);font-style:normal}
+.info-formula{background:rgba(56,196,255,.055);border:1px solid rgba(56,196,255,.18);border-radius:8px;padding:12px 16px;font-family:var(--font-mono);font-size:12.5px;color:#7ddeff;line-height:2}
+.info-formula .formula-label{font-size:9.5px;color:var(--muted);font-family:var(--font-ui);letter-spacing:.1em;text-transform:uppercase;margin-bottom:6px;display:block}
+.info-formula .formula-note{font-size:10.5px;color:var(--muted);font-family:var(--font-ui);margin-top:6px;line-height:1.6}
+.info-analogy{background:rgba(168,85,247,.09);border-left:3px solid var(--accent2);border-radius:0 8px 8px 0;padding:11px 15px;font-size:12.5px;color:var(--label);line-height:1.7}
+.info-analogy::before{content:'→  '}
+.info-grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.info-mini-card{background:rgba(255,255,255,.03);border:1px solid #192438;border-radius:7px;padding:12px 14px;font-size:12px;color:var(--text);line-height:1.6}
+.info-mini-card .mini-label{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;display:block}
+.close-btn{background:rgba(255,255,255,.05);border:1px solid #1e2d4a;color:var(--muted);width:32px;height:32px;border-radius:7px;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background .15s,color .15s}
+.close-btn:hover{background:rgba(255,77,109,.18);color:var(--danger)}
+.info-footer-note{flex-shrink:0;font-size:11px;color:var(--muted);text-align:center;padding:12px 24px;border-top:1px solid #192438;background:rgba(0,0,0,.2)}
+.info-footer-note kbd{display:inline-flex;align-items:center;justify-content:center;padding:1px 7px;border:1px solid #1e2d4a;border-radius:4px;font-family:var(--font-mono);font-size:10px;color:var(--accent);background:rgba(255,255,255,.04)}
+
+/* ═══ GRAPHE ═══ */
+#graph-overlay{background:#000}
+#graph-topbar{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:14px 24px;background:rgba(255,255,255,.03);border-bottom:1px solid #111d2e;gap:16px}
+.graph-badge{background:rgba(249,115,22,.1);border:1px solid rgba(249,115,22,.3);color:var(--accent3);font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;padding:4px 10px;border-radius:5px;font-family:var(--font-mono)}
+#graph-title{font-size:13px;font-weight:600;color:var(--text);letter-spacing:.06em}
+#graph-subtitle{font-size:11px;color:var(--muted);font-family:var(--font-mono)}
+.graph-close-btn{background:rgba(255,255,255,.05);border:1px solid #1e2d4a;color:var(--muted);padding:6px 14px;border-radius:6px;cursor:pointer;font-size:11px;font-family:var(--font-mono);letter-spacing:.08em;transition:background .15s,color .15s;display:flex;align-items:center;gap:7px}
+.graph-close-btn:hover{background:rgba(255,255,255,.08);color:var(--text)}
+#graph-main{flex:1;display:flex;align-items:center;justify-content:center;padding:20px 40px 10px;gap:30px}
+#graph-canvas{display:block;border-radius:4px;max-width:100%}
+#graph-panel{width:260px;flex-shrink:0;display:flex;flex-direction:column;gap:14px}
+.graph-section-title{font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.graph-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:12px}
+.graph-key{color:var(--label)}
+.graph-val{font-family:var(--font-mono);color:var(--accent);font-weight:600}
+.graph-mode-row{display:flex;gap:6px;flex-wrap:wrap}
+.graph-mode-btn{flex:1;min-width:100px;padding:7px 10px;font-size:11px;font-weight:600;letter-spacing:.05em;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:5px;color:var(--muted);cursor:pointer;font-family:var(--font-mono);transition:all .15s}
+.graph-mode-btn:hover{background:rgba(255,255,255,.07);color:var(--text)}
+.graph-mode-btn.active{background:rgba(249,115,22,.12);border-color:rgba(249,115,22,.35);color:var(--accent3)}
+
+/* ═══ MODES ═══ */
+#modes-overlay{background:rgba(3,5,12,.93)}
+.modes-modal{max-width:860px}
+#modes-topbar{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:18px 24px;border-bottom:1px solid #1a2848;background:linear-gradient(135deg,#0c1628 0%,#07091a 100%)}
+.modes-badge{background:rgba(168,85,247,.1);border:1px solid rgba(168,85,247,.3);color:var(--accent2);font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:4px 10px;border-radius:5px;font-family:var(--font-mono)}
+#modes-body{flex:1;display:flex;overflow:hidden}
+#modes-nav{width:175px;flex-shrink:0;border-right:1px solid #1a2848;padding:16px 0;background:rgba(0,0,0,.2);overflow-y:auto}
+.mode-nav-btn{display:flex;align-items:center;gap:10px;width:100%;padding:10px 16px;font-size:12px;color:var(--muted);background:transparent;border:none;cursor:pointer;text-align:left;transition:all .15s;border-left:2px solid transparent}
+.mode-nav-btn:hover{color:var(--text);background:rgba(255,255,255,.03)}
+.mode-nav-btn.active{color:var(--accent2);background:rgba(168,85,247,.07);border-left-color:var(--accent2)}
+.mode-nav-btn .mode-icon{font-size:14px;width:20px;text-align:center}
+#modes-content{flex:1;overflow-y:auto;padding:24px 28px;scrollbar-width:thin;scrollbar-color:#1a2848 transparent}
+.mode-pane{display:none;flex-direction:column;gap:16px}
+.mode-pane.active{display:flex}
+.mode-pane h3{font-size:14px;font-weight:600;color:var(--text);margin-bottom:4px}
+.mode-step{display:flex;gap:14px;background:rgba(255,255,255,.022);border:1px solid #192438;border-radius:9px;padding:14px 16px}
+.mode-step-num{width:28px;height:28px;border-radius:50%;background:rgba(168,85,247,.15);border:1px solid rgba(168,85,247,.3);color:var(--accent2);font-family:var(--font-mono);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px}
+.mode-step-text{font-size:12.5px;color:var(--label);line-height:1.75}
+.mode-step-text strong{color:var(--text)}
+
+/* ═══ QUIZ ═══ */
+#quiz-overlay{background:rgba(3,5,12,.93)}
+#quiz-modal{max-width:640px}
+#quiz-topbar{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid #1a2848;background:#07091a}
+.quiz-badge{background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.3);color:#fbbf24;font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;padding:4px 10px;border-radius:5px;font-family:var(--font-mono)}
+#quiz-body{flex:1;overflow-y:auto;padding:24px;display:flex;flex-direction:column;gap:14px}
+#quiz-progress-bar{height:3px;background:rgba(255,255,255,.07);border-radius:2px}
+#quiz-progress-fill{height:100%;background:var(--accent2);border-radius:2px;transition:width .4s ease}
+#quiz-question-num{font-size:10px;color:var(--muted);letter-spacing:.08em}
+#quiz-question{font-size:14px;color:var(--text);line-height:1.65;font-weight:500}
+#quiz-options{display:flex;flex-direction:column;gap:7px}
+.quiz-opt{padding:11px 16px;background:rgba(255,255,255,.04);border:1px solid #1a2848;border-radius:8px;font-size:12.5px;color:var(--label);cursor:pointer;transition:all .15s;line-height:1.5}
+.quiz-opt:hover:not(.disabled){background:rgba(56,196,255,.08);border-color:rgba(56,196,255,.25);color:var(--text)}
+.quiz-opt.correct{background:rgba(34,211,164,.1);border-color:rgba(34,211,164,.4);color:var(--success)}
+.quiz-opt.wrong{background:rgba(255,77,109,.08);border-color:rgba(255,77,109,.3);color:var(--danger)}
+.quiz-opt.disabled{cursor:default}
+#quiz-feedback{display:none;padding:12px 16px;background:rgba(56,196,255,.06);border:1px solid rgba(56,196,255,.18);border-radius:8px;font-size:12px;color:var(--label);line-height:1.65}
+#quiz-feedback.show{display:block}
+#quiz-next{display:none;align-self:flex-end;padding:9px 20px;background:rgba(56,196,255,.12);border:1px solid rgba(56,196,255,.3);border-radius:6px;color:var(--accent);font-size:12px;font-weight:600;cursor:pointer;transition:background .15s}
+#quiz-next.show{display:block}
+#quiz-next:hover{background:rgba(56,196,255,.22)}
+#quiz-result{display:none;flex-direction:column;align-items:center;gap:14px;padding:20px 0}
+#quiz-result.show{display:flex}
+#quiz-score{font-size:52px;font-family:var(--font-mono);font-weight:700;color:var(--accent)}
+#quiz-score-label{font-size:14px;color:var(--text);text-align:center}
+#quiz-restart{padding:10px 24px;background:rgba(56,196,255,.1);border:1px solid rgba(56,196,255,.3);border-radius:7px;color:var(--accent);font-size:13px;cursor:pointer;transition:background .15s}
+#quiz-restart:hover{background:rgba(56,196,255,.2)}
+
+/* ═══ QUANTUM OVERLAY ═══ */
+#quantum-overlay{background:rgba(3,5,12,.93)}
+#quantum-modal{max-width:700px}
+#quantum-topbar{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid #1a2848;background:#07091a}
+.quantum-badge-lg{background:rgba(34,211,164,.1);border:1px solid rgba(34,211,164,.3);color:var(--success);font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;padding:4px 10px;border-radius:5px;font-family:var(--font-mono)}
+#quantum-body{flex:1;display:flex;flex-direction:column;gap:0;overflow:hidden}
+#quantum-canvas-wrap{flex:1;position:relative;background:#02040c;display:flex;align-items:center;justify-content:center}
+#quantum-canvas{display:block}
+#quantum-controls{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:14px 24px;border-top:1px solid #1a2848;background:rgba(0,0,0,.3);gap:16px;flex-wrap:wrap}
+#quantum-stats{display:flex;gap:20px;font-family:var(--font-mono);font-size:11px}
+.qs-item{display:flex;flex-direction:column;gap:2px}
+.qs-label{font-size:9px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
+.qs-val{color:var(--success);font-weight:600}
+#quantum-btn-row{display:flex;gap:8px}
+.q-ctrl-btn{padding:7px 16px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;background:rgba(34,211,164,.1);border:1px solid rgba(34,211,164,.3);border-radius:6px;color:var(--success);cursor:pointer;font-family:var(--font-mono);transition:all .15s}
+.q-ctrl-btn:hover{background:rgba(34,211,164,.2)}
+.q-ctrl-btn.danger{background:rgba(255,77,109,.08);border-color:rgba(255,77,109,.25);color:var(--danger)}
+.q-ctrl-btn.danger:hover{background:rgba(255,77,109,.16)}
+#quantum-speed-wrap{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted)}
+#quantum-speed{width:80px}
+
+/* guided mode panel */
+#guided-panel{position:absolute;top:0;left:0;right:0;background:rgba(7,9,26,.97);border-bottom:1px solid rgba(168,85,247,.25);padding:14px 20px;display:none;z-index:10}
+#guided-panel.active{display:flex;align-items:center;gap:14px}
+#guided-text{flex:1;font-size:13px;color:var(--text);line-height:1.55}
+#guided-text strong{color:var(--accent2)}
+.guided-nav{display:flex;gap:6px}
+.guided-nav-btn{padding:6px 14px;font-size:11px;font-weight:700;background:rgba(168,85,247,.1);border:1px solid rgba(168,85,247,.3);border-radius:5px;color:var(--accent2);cursor:pointer;transition:all .15s}
+.guided-nav-btn:hover{background:rgba(168,85,247,.2)}
+.guided-nav-btn:disabled{opacity:.3;cursor:default}
+#guided-step-num{font-family:var(--font-mono);font-size:10px;color:var(--muted);min-width:40px}
+
+/* responsive */
+@media(max-width:900px){#panel{width:280px}#graph-main{flex-direction:column}#graph-panel{width:100%;flex-direction:row;flex-wrap:wrap}}
+@media(max-width:640px){#panel{display:none}#canvas-wrap{flex:1}}
+
+/* ═══ COMPARE MODE ═══ */
+#compare-overlay{padding:0;background:#000}
+#compare-container{display:flex;flex-direction:column;width:100%;height:100%}
+#compare-topbar{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:14px 24px;background:rgba(255,255,255,.03);border-bottom:1px solid #111d2e;gap:16px}
+.compare-badge{background:rgba(56,196,255,.1);border:1px solid rgba(56,196,255,.3);color:var(--accent);font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;padding:4px 10px;border-radius:5px;font-family:var(--font-mono)}
+#compare-main{flex:1;display:flex;gap:0;overflow:hidden;position:relative}
+.compare-pane{flex:1;display:flex;flex-direction:column;position:relative;border-right:1px solid rgba(56,196,255,.12)}
+.compare-pane:last-child{border-right:none}
+.compare-pane-header{padding:10px 16px;background:rgba(255,255,255,.02);border-bottom:1px solid #1a2848;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0}
+.compare-pane-label{font-size:11px;font-weight:700;color:var(--accent);font-family:var(--font-mono);letter-spacing:.08em;text-transform:uppercase}
+.compare-pane-label.b{color:var(--accent3)}
+.compare-pane-info{font-size:10px;color:var(--muted);font-family:var(--font-mono)}
+.compare-canvas-wrap{flex:1;position:relative;background:#02040c}
+.compare-canvas-wrap canvas{width:100%;height:100%;display:block}
+#compare-divider{position:absolute;left:50%;top:0;bottom:0;width:3px;background:linear-gradient(180deg,rgba(56,196,255,.5),rgba(168,85,247,.5));z-index:5;pointer-events:none}
+#compare-divider::before{content:'⇔';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(9,12,24,.92);border:1px solid rgba(56,196,255,.3);border-radius:14px;padding:3px 10px;font-size:11px;color:var(--accent);font-family:var(--font-mono);white-space:nowrap}
+#compare-controls{flex-shrink:0;padding:14px 24px;background:rgba(0,0,0,.3);border-top:1px solid #1a2848;display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.cmp-ctrl-group{display:flex;flex-direction:column;gap:4px}
+.cmp-ctrl-label{font-size:9px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;font-weight:700}
+.cmp-ctrl-row{display:flex;gap:6px;align-items:center}
+.cmp-select{background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:4px;padding:5px 10px;font-family:var(--font-mono);font-size:11px;color:var(--accent);outline:none;cursor:pointer}
+.cmp-select:focus{border-color:rgba(56,196,255,.4)}
+.cmp-select option{background:#090c18;color:var(--text)}
+.cmp-input{width:70px;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:4px;padding:5px 8px;font-family:var(--font-mono);font-size:11px;color:var(--accent);outline:none;text-align:center}
+.cmp-input:focus{border-color:rgba(56,196,255,.4)}
+.cmp-diff{padding:6px 14px;border-radius:5px;font-size:11px;font-weight:700;font-family:var(--font-mono);background:rgba(34,211,164,.08);border:1px solid rgba(34,211,164,.25);color:var(--success);min-width:120px;text-align:center}
+
+/* ═══ DUALITY MODE ═══ */
+#duality-overlay{background:rgba(3,5,12,.93)}
+#duality-modal{max-width:820px}
+#duality-topbar{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid #1a2848;background:#07091a}
+.duality-badge{background:rgba(168,85,247,.1);border:1px solid rgba(168,85,247,.3);color:var(--accent2);font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;padding:4px 10px;border-radius:5px;font-family:var(--font-mono)}
+#duality-body{flex:1;display:flex;flex-direction:column;overflow:hidden}
+#duality-scene{flex:1;display:flex;position:relative;background:#02040c;min-height:300px}
+#duality-canvas{flex:1;display:block}
+#duality-detector-panel{position:absolute;top:12px;right:12px;background:rgba(9,12,24,.92);backdrop-filter:blur(4px);border:1px solid rgba(56,196,255,.15);border-radius:10px;padding:14px 18px;min-width:210px;z-index:5}
+.det-title{font-size:9px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.det-title::before{content:'';width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.det-title.off::before{background:var(--success);box-shadow:0 0 8px rgba(34,211,164,.5)}
+.det-title.on::before{background:var(--danger);box-shadow:0 0 8px rgba(255,77,109,.5);animation:apulse 1s ease-in-out infinite}
+.det-status{font-size:11px;font-weight:700;padding:6px 12px;border-radius:5px;text-align:center;margin-bottom:8px;font-family:var(--font-mono)}
+.det-status.off{background:rgba(34,211,164,.1);border:1px solid rgba(34,211,164,.25);color:var(--success)}
+.det-status.on{background:rgba(255,77,109,.1);border:1px solid rgba(255,77,109,.25);color:var(--danger)}
+.det-explanation{font-size:11px;color:var(--label);line-height:1.7;margin-top:6px}
+.det-explanation strong{color:var(--text)}
+#duality-controls{flex-shrink:0;padding:14px 24px;background:rgba(0,0,0,.3);border-top:1px solid #1a2848;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+#duality-stats{display:flex;gap:20px;font-family:var(--font-mono);font-size:11px}
+.ds-item{display:flex;flex-direction:column;gap:2px}
+.ds-label{font-size:9px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
+.ds-val{font-weight:600}
+.ds-val.wave{color:var(--accent2)}
+.ds-val.particle{color:var(--accent3)}
+#duality-btn-row{display:flex;gap:8px;align-items:center}
+.duality-toggle-btn{padding:7px 16px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border-radius:6px;cursor:pointer;font-family:var(--font-mono);transition:all .15s;display:flex;align-items:center;gap:6px}
+.duality-toggle-btn.observe-off{background:rgba(34,211,164,.1);border:1px solid rgba(34,211,164,.3);color:var(--success)}
+.duality-toggle-btn.observe-off:hover{background:rgba(34,211,164,.2)}
+.duality-toggle-btn.observe-on{background:rgba(255,77,109,.1);border:1px solid rgba(255,77,109,.3);color:var(--danger)}
+.duality-toggle-btn.observe-on:hover{background:rgba(255,77,109,.18)}
+#duality-info{padding:14px 24px;font-size:12px;color:var(--muted);line-height:1.65;border-top:1px solid var(--border)}
+
+/* hints for new modes — styling géré par .sc-c / .sc-d */
+</style>
+</head>
+<body>
+
+<!-- ZONE CANVAS -->
+<div id="canvas-wrap">
+  <canvas id="main-canvas"></canvas>
+
+  <!-- Mode guidé -->
+  <div id="guided-panel">
+    <div id="guided-step-num">1/8</div>
+    <div id="guided-text">Texte guidé ici</div>
+    <div class="guided-nav">
+      <button class="guided-nav-btn" id="guided-prev">← Préc</button>
+      <button class="guided-nav-btn" id="guided-next">Suiv →</button>
+      <button class="guided-nav-btn" id="guided-close" style="background:rgba(255,77,109,.08);border-color:rgba(255,77,109,.2);color:var(--danger)">✕</button>
+    </div>
+  </div>
+
+  <!-- Hints -->
+  <div class="shortcuts" id="shortcuts">
+    <div class="sc sc-t"><kbd>T</kbd><span class="lbl">Théorie</span></div>
+    <div class="sc sc-p"><kbd>P</kbd><span class="lbl">Pédagogie</span></div>
+    <div class="sc sc-g"><kbd>G</kbd><span class="lbl">Graphe I(x)</span></div>
+    <div class="sc sc-q"><kbd>Q</kbd><span class="lbl">Quiz</span></div>
+    <div class="sc sc-x"><kbd>X</kbd><span class="lbl">Mode quantique</span></div>
+    <div class="sc sc-c"><kbd>C</kbd><span class="lbl">Comparaison</span></div>
+    <div class="sc sc-d"><kbd>D</kbd><span class="lbl">Dualité</span></div>
+  </div>
+
+  <!-- Badges -->
+  <div id="anim-badge"><div class="anim-dot"></div><span class="anim-text">Animation</span></div>
+  <div id="quantum-badge"><div class="q-dot"></div><span class="q-text">Mode quantique</span></div>
+
+  <!-- Delta display -->
+  <div id="delta-display">
+    <div class="dd-title">Point P — Analyse</div>
+    <div class="dd-row"><span class="dd-key">Position x</span><span class="dd-val" id="dd-x">0.0 mm</span></div>
+    <div class="dd-row"><span class="dd-key">δ (diff. de marche)</span><span class="dd-val" id="dd-delta">0.00 λ</span></div>
+    <div class="dd-row"><span class="dd-key">Ordre p</span><span class="dd-val" id="dd-order">0</span></div>
+    <div class="dd-row"><span class="dd-key">Intensité I</span><span class="dd-val" id="dd-intensity">100%</span></div>
+    <div class="dd-type bright" id="dd-type">✦ Frange brillante</div>
+  </div>
+
+  <!-- Tuteur pointer -->
+  <div id="tuteur-pointer"><div id="tuteur-circle"></div></div>
+
+  <div id="credit">
+    <em>Expérience de Young</em> · simulation interactive par Tom Sadoven  </div>
+</div>
+
+<!-- PANNEAU LATÉRAL -->
+<div id="panel">
+  <div class="panel-header">
+    <h1>Expérience de Young</h1>
+    <p>Double fente — Interférences par division du front d'onde</p>
+    <span class="year-badge">Thomas Young · 1801</span>
+  </div>
+
+  <!-- SOURCE -->
+  <div class="section">
+    <div class="section-title">Source lumineuse</div>
+    <div class="control-row">
+      <div class="control-label">
+        <span title="Longueur d'onde de la lumière. Visible entre 380 nm (violet) et 700 nm (rouge)">Longueur d'onde λ</span>
+        <span class="control-value" id="wl-val"><span id="wl-color-swatch"></span>550 nm</span>
+      </div>
+      <div class="wl-slider-wrap">
+        <div id="wl-gradient-bar"></div>
+        <input type="range" id="wl-range" min="380" max="700" step="2" value="588">
+      </div>
+    </div>
+    <div class="toggle-row">
+      <span title="Superpose toutes les longueurs d'onde du spectre visible">Lumière blanche (polychrome)</span>
+      <label class="toggle"><input type="checkbox" id="tog-white"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+    </div>
+    <div class="toggle-row">
+      <span title="Source laser = lumière cohérente, idéale pour les interférences">Source cohérente (laser)</span>
+      <label class="toggle"><input type="checkbox" id="tog-laser" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+    </div>
+  </div>
+
+  <!-- GÉOMÉTRIE -->
+  <div class="section">
+    <div class="section-title">Géométrie du dispositif</div>
+    <div class="control-row">
+      <div class="control-label">
+        <span title="Distance entre les centres des deux fentes. Plus a est petit, plus les franges sont larges">Écartement des fentes <em>a</em></span>
+        <span class="control-value" id="val-a">0.20 mm</span>
+      </div>
+      <input type="range" id="sl-a" min="0.05" max="1.0" step="0.01" value="0.20">
+    </div>
+    <div class="control-row">
+      <div class="control-label">
+        <span title="Distance entre le plan des fentes et l'écran d'observation. Plus D est grand, plus les franges sont larges">Distance fentes–écran <em>D</em></span>
+        <span class="control-value" id="val-D">1.0 m</span>
+      </div>
+      <input type="range" id="sl-D" min="0.3" max="3.0" step="0.05" value="1.0">
+    </div>
+    <div class="control-row">
+      <div class="control-label">
+        <span title="Largeur de chaque fente. Détermine l'enveloppe de diffraction">Largeur de fente <em>b</em></span>
+        <span class="control-value" id="val-b">0.04 mm</span>
+      </div>
+      <input type="range" id="sl-b" min="0.01" max="0.15" step="0.005" value="0.04">
+    </div>
+  </div>
+
+  <!-- DONNÉES PHYSIQUES -->
+  <div class="section">
+    <div class="section-title">Données calculées</div>
+    <div class="physics-grid">
+      <div class="phy-card accent-card">
+        <div class="phy-label">Interfrange <em>i = λD/a</em></div>
+        <div class="phy-val hi" id="phys-i">2.75 mm</div>
+      </div>
+      <div class="phy-card">
+        <div class="phy-label">Ordre manquant</div>
+        <div class="phy-val" id="phys-missing">p = ±5</div>
+      </div>
+      <div class="phy-card">
+        <div class="phy-label">1er min. diffraction</div>
+        <div class="phy-val" id="phys-difmin">— mm</div>
+      </div>
+      <div class="phy-card">
+        <div class="phy-label">Rapport a/b</div>
+        <div class="phy-val" id="phys-ab">5.0</div>
+      </div>
+      <div class="cursor-live phy-card">
+        <div class="phy-label">⟶ Point P sélectionné</div>
+        <div class="phy-val" id="phys-cursor-info" style="font-size:11px;line-height:1.7">x = 0.0 mm · δ = 0.00λ · frange brillante</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CALCULATRICE PÉDAGOGIQUE -->
+  <div class="section">
+    <div class="section-title">Calculatrice — λ = ia/D</div>
+    <div class="calc-box">
+      <div class="calc-title">Résoudre l'une des 3 inconnues</div>
+      <div class="calc-grid">
+        <div class="calc-field">
+          <label>λ (nm)</label>
+          <input type="number" id="calc-lambda" placeholder="ex: 550">
+        </div>
+        <div class="calc-op">·</div>
+        <div class="calc-field" style="display:none"></div>
+        <div class="calc-field">
+          <label>i (mm)</label>
+          <input type="number" id="calc-i" placeholder="ex: 2.75">
+        </div>
+        <div class="calc-op">·</div>
+        <div class="calc-field">
+          <label>a (mm)</label>
+          <input type="number" id="calc-a" placeholder="ex: 0.20">
+        </div>
+        <div class="calc-op">/</div>
+        <div class="calc-field">
+          <label>D (m)</label>
+          <input type="number" id="calc-D" placeholder="ex: 1.0">
+        </div>
+        <div class="calc-solve-row">
+          <button class="calc-solve-btn active" id="calc-btn-lambda" onclick="calcSolve('lambda')">→ λ</button>
+          <button class="calc-solve-btn" id="calc-btn-i" onclick="calcSolve('i')">→ i</button>
+          <button class="calc-solve-btn" id="calc-btn-a" onclick="calcSolve('a')">→ a</button>
+          <button class="calc-solve-btn" id="calc-btn-D" onclick="calcSolve('D')">→ D</button>
+        </div>
+        <div class="calc-result" id="calc-result"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AFFICHAGE -->
+  <div class="section">
+    <div class="section-title">Affichage</div>
+    <div class="toggle-row">
+      <span title="Affiche les ondes circulaires issues de chaque fente">Fronts d'onde</span>
+      <label class="toggle"><input type="checkbox" id="tog-waves" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+    </div>
+    <div class="toggle-row">
+      <span title="Montre les deux chemins optiques S₁P et S₂P vers le point P">Chemins optiques</span>
+      <label class="toggle"><input type="checkbox" id="tog-paths"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+    </div>
+    <div class="toggle-row">
+      <span title="Enveloppe sinc² due à la diffraction par chaque fente de largeur b">Enveloppe diffraction</span>
+      <label class="toggle"><input type="checkbox" id="tog-envelope" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+    </div>
+    <div class="toggle-row">
+      <span title="Affiche le numéro d'ordre p = 0, ±1, ±2... de chaque frange brillante">Numéros des ordres</span>
+      <label class="toggle"><input type="checkbox" id="tog-orders" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+    </div>
+    <div class="control-row" style="margin-top:10px">
+      <div class="control-label">
+        <span>Curseur point P</span>
+        <span class="control-value" id="val-cursor">x = 0.0 mm</span>
+      </div>
+      <input type="range" id="sl-cursor" min="-15" max="15" step="0.1" value="0">
+    </div>
+  </div>
+
+  <!-- ACTIONS -->
+  <div class="panel-actions">
+    <button class="pa-btn" onclick="toggleAnim()" id="btn-anim">⏵ Anim</button>
+    <button class="pa-btn" onclick="startGuided()" id="btn-guided">Guidé</button>
+    <button class="pa-btn" onclick="openOverlay('graph-overlay')" id="btn-graph">Graphe</button>
+    <button class="pa-btn quantum-btn" onclick="openQuantumMode()" id="btn-quantum">Quantique</button>
+    <button class="pa-btn" onclick="openCompareMode()" id="btn-compare">Comparer</button>
+    <button class="pa-btn" onclick="openDualityMode()" id="btn-duality" style="border-color:rgba(168,85,247,.25)">Dualité</button>
+  </div>
+
+  <div class="panel-footer">
+    <kbd>T</kbd> théorie &nbsp;<kbd>A</kbd> anim &nbsp;<kbd>G</kbd> graphe &nbsp;<kbd>P</kbd> péda &nbsp;<kbd>Q</kbd> quiz &nbsp;<kbd>X</kbd> quantique &nbsp;<kbd>C</kbd> comparer &nbsp;<kbd>D</kbd> dualité<br>
+    Cliquer sur l'écran (canvas) pour placer P · Survol labels = aide
+  </div>
+</div>
+
+<!-- ═══ OVERLAY INFO ═══ -->
+<div class="overlay" id="info-overlay">
+  <div class="modal" id="info-modal">
+    <div class="info-header">
+      <div class="info-header-left">
+        <div class="info-header-icon">∿</div>
+        <div class="info-header-text">
+          <h2>Expérience de Young</h2>
+          <p>Double fente · Interférences · Optique ondulatoire · 1801</p>
+        </div>
+      </div>
+      <button class="close-btn" id="info-close">✕</button>
+    </div>
+    <div class="info-tabs">
+      <div class="info-tab active" data-tab="histoire">Histoire</div>
+      <div class="info-tab" data-tab="principe">Principe</div>
+      <div class="info-tab" data-tab="formules">Formules</div>
+      <div class="info-tab" data-tab="diffraction">Diffraction</div>
+      <div class="info-tab" data-tab="coherence">Cohérence</div>
+      <div class="info-tab" data-tab="applications">Applications</div>
+    </div>
+    <div class="info-body">
+      <div class="info-pane active" id="tab-histoire">
+        <div class="info-card">
+          <div class="info-card-header">
+            <div class="info-icon" style="background:rgba(56,196,255,.1)">I</div>
+            <h3>L'expérience fondatrice de l'optique ondulatoire</h3>
+            <span class="info-tag">1801</span>
+          </div>
+          <div class="info-card-body">
+            <p class="info-simple">En <strong>1801</strong>, le physicien et médecin anglais <strong>Thomas Young</strong> réalise l'une des expériences les plus célèbres de la physique. En faisant passer de la lumière à travers deux fentes très fines, il observe sur un écran une série de <strong>franges alternativement claires et sombres</strong> — les franges d'interférence.</p>
+            <p class="info-simple">Cette observation apporte la <strong>preuve irréfutable que la lumière est une onde</strong>. Si la lumière était faite de particules, deux ouvertures ne pourraient produire que deux zones lumineuses — jamais ces alternances régulières.</p>
+            <div class="info-analogy">Young fut d'abord violemment critiqué par les partisans de Newton. Son travail sera confirmé par Fresnel (1818), puis Maxwell (1865) montrera que la lumière est une onde électromagnétique.</div>
+          </div>
+        </div>
+        <div class="info-card">
+          <div class="info-card-header">
+            <div class="info-icon" style="background:rgba(168,85,247,.1)">vs</div>
+            <h3>Newton vs Young : le grand débat</h3>
+            <span class="info-tag">Corpuscules vs ondes</span>
+          </div>
+          <div class="info-card-body">
+            <div class="info-grid2">
+              <div class="info-mini-card">
+                <span class="mini-label">Newton (1704)</span>
+                Lumière = <strong style="color:#f97316">corpuscules</strong>. Modèle dominant pendant un siècle. Prédit la réfraction mais pas les franges.
+              </div>
+              <div class="info-mini-card">
+                <span class="mini-label">Young (1801)</span>
+                Lumière = <strong style="color:#38c4ff">onde</strong>. Les franges d'interférence signent la superposition constructive/destructive de deux ondes cohérentes.
+              </div>
+            </div>
+            <p class="info-simple">La dualité onde-corpuscule sera finalement réconciliée par la <strong>mécanique quantique</strong> au XXe siècle — la même expérience avec un seul photon reste mystérieuse à ce jour.</p>
+          </div>
+        </div>
+        <div class="info-card">
+          <div class="info-card-header">
+            <div class="info-icon" style="background:rgba(34,211,164,.1)">ψ</div>
+            <h3>L'expérience au photon unique — dualité onde-corpuscule</h3>
+            <span class="info-tag">Quantique</span>
+          </div>
+          <div class="info-card-body">
+            <p class="info-simple">En envoyant les photons <strong>un par un</strong>, les taches s'accumulent aléatoirement, mais révèlent progressivement les mêmes franges. Chaque photon <em>interfère avec lui-même</em> — il passe par <strong>les deux fentes simultanément</strong>.</p>
+            <p class="info-simple">Richard Feynman qualifiait cette expérience de <strong>"mystère au cœur de la mécanique quantique"</strong> : mesurer par quelle fente passe le photon efface les franges instantanément.</p>
+            <div class="info-analogy">Essayez le mode quantique (touche X) pour simuler cette accumulation photon par photon. Les franges émergent progressivement du bruit !</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="info-pane" id="tab-principe">
+        <div class="info-card">
+          <div class="info-card-header">
+            <div class="info-icon" style="background:rgba(56,196,255,.1)">∿</div>
+            <h3>Principe de Huygens-Fresnel</h3>
+            <span class="info-tag">Fondamental</span>
+          </div>
+          <div class="info-card-body">
+            <p class="info-simple">Chaque fente se comporte comme une <strong>source secondaire cohérente</strong>. Les deux sources S₁ et S₂ émettent des ondes de même λ, en phase identique.</p>
+            <div class="info-grid2">
+              <div class="info-mini-card">
+                <span class="mini-label" style="color:#22d3a4">✓ Constructive</span>
+                δ = <strong style="color:#22d3a4">p · λ</strong><br>
+                Ondes en phase → <strong>frange brillante</strong><br>
+                I = 4I₀ (max)
+              </div>
+              <div class="info-mini-card">
+                <span class="mini-label" style="color:#ff4d6d">✗ Destructive</span>
+                δ = <strong style="color:#ff4d6d">(p + ½) · λ</strong><br>
+                Ondes en opposition → <strong>frange sombre</strong><br>
+                I = 0 (min)
+              </div>
+            </div>
+            <div class="info-analogy">Imaginez deux pierres jetées simultanément dans un lac. Là où deux crêtes se rencontrent, l'eau monte doublement ; là où une crête rencontre un creux, ils s'annulent parfaitement.</div>
+          </div>
+        </div>
+        <div class="info-card">
+          <div class="info-card-header">
+            <div class="info-icon" style="background:rgba(168,85,247,.1)">δ</div>
+            <h3>Géométrie et différence de marche</h3>
+            <span class="info-tag">Optique géométrique</span>
+          </div>
+          <div class="info-card-body">
+            <p class="info-simple">Pour un point P à la hauteur <em>x</em> du centre de l'écran, dans l'<strong>approximation des petits angles</strong> (D >> a, typiquement D/a > 100) :</p>
+            <div class="info-formula">
+              <span class="formula-label">Différence de marche</span>
+              δ = S₂P − S₁P ≈ a · x / D = a · sin θ<br>
+              <span class="formula-note">a = écart des fentes, D = distance fentes-écran, x = position sur l'écran</span>
+            </div>
+            <p class="info-simple">Cette approximation est valide pour θ &lt; 5°, ce qui correspond aux conditions habituelles de laboratoire (franges millimétriques, écart micromillimétrique, distance métrique).</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="info-pane" id="tab-formules">
+        <div class="info-card">
+          <div class="info-card-header">
+            <div class="info-icon" style="background:rgba(56,196,255,.1)">∑</div>
+            <h3>Les 4 formules fondamentales</h3>
+            <span class="info-tag">À connaître</span>
+          </div>
+          <div class="info-card-body">
+            <div class="info-formula">
+              <span class="formula-label">① Interfrange — espacement entre deux maxima consécutifs</span>
+              i = λ · D / a<br>
+              <span class="formula-note">↑λ → ↑i · ↑D → ↑i · ↑a → ↓i (relation inverse)</span>
+            </div>
+            <div class="info-formula">
+              <span class="formula-label">② Position des franges brillantes (maxima)</span>
+              x_p = p · λ · D / a = p · i &nbsp;&nbsp;&nbsp; p ∈ ℤ<br>
+              <span class="formula-note">p = 0 toujours au centre. p = ±1, ±2... ordres suivants</span>
+            </div>
+            <div class="info-formula">
+              <span class="formula-label">③ Position des franges sombres (minima)</span>
+              x_p = (p + ½) · λ · D / a &nbsp;&nbsp;&nbsp; p ∈ ℤ<br>
+              <span class="formula-note">Les minima sont exactement à mi-chemin entre deux maxima</span>
+            </div>
+            <div class="info-formula">
+              <span class="formula-label">④ Intensité complète (interférence + diffraction)</span>
+              I(x) = 4I₀ · cos²(πax/λD) · sinc²(πbx/λD)<br>
+              <span class="formula-note">sinc(u) = sin(u)/u — enveloppe de diffraction par les fentes de largeur b</span>
+            </div>
+          </div>
+        </div>
+        <div class="info-card">
+          <div class="info-card-header">
+            <div class="info-icon" style="background:rgba(249,115,22,.1)">ex.</div>
+            <h3>Exemple de calcul complet</h3>
+            <span class="info-tag">Exercice type</span>
+          </div>
+          <div class="info-card-body">
+            <p class="info-simple">Laser He-Ne : <strong>λ = 632.8 nm</strong>, <strong>a = 0.20 mm</strong>, <strong>D = 1.50 m</strong>, <strong>b = 0.04 mm</strong></p>
+            <div class="info-formula">
+              <span class="formula-label">Interfrange</span>
+              i = (632.8×10⁻⁹ × 1.50) / (0.20×10⁻³) = <strong>4.75 mm</strong>
+            </div>
+            <div class="info-formula">
+              <span class="formula-label">Position du 3ème ordre brillant</span>
+              x₃ = 3 × 4.75 = <strong>14.25 mm</strong>
+            </div>
+            <div class="info-formula">
+              <span class="formula-label">1er minimum de diffraction → ordre manquant</span>
+              x_diff = λD/b = 23.7 mm · a/b = 5 → <strong>ordre p = 5 manquant !</strong>
+            </div>
+            <div class="info-analogy">Utilisez la calculatrice dans le panneau latéral pour vérifier ces calculs et explorer d'autres valeurs.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="info-pane" id="tab-diffraction">
+        <div class="info-card">
+          <div class="info-card-header">
+            <div class="info-icon" style="background:rgba(168,85,247,.1)">∿</div>
+            <h3>Diffraction par chaque fente</h3>
+            <span class="info-tag">Enveloppe sinc²</span>
+          </div>
+          <div class="info-card-body">
+            <p class="info-simple">Chaque fente de largeur <em>b</em> produit seule un motif de <strong>diffraction</strong> en sinc² qui module l'amplitude du motif d'interférence. Plus b est petit, plus l'enveloppe est large.</p>
+            <div class="info-formula">
+              <span class="formula-label">Minima de diffraction</span>
+              b · sin θ_k = k · λ &nbsp;&nbsp; → &nbsp;&nbsp; x_k = k · λD/b<br>
+              <span class="formula-note">k = ±1, ±2, ... — minima secondaires de diffraction</span>
+            </div>
+            <div class="info-formula">
+              <span class="formula-label">Ordre manquant — condition</span>
+              Un maximum d'interférence d'ordre p coïncide avec un minimum de diffraction k si :<br>
+              a · sin θ = p · λ &nbsp;et&nbsp; b · sin θ = k · λ &nbsp;→&nbsp; <strong>p/k = a/b</strong><br>
+              <span class="formula-note">Les ordres p = k·(a/b) sont supprimés — visibles dans la simulation !</span>
+            </div>
+            <div class="info-analogy">Activez l'enveloppe de diffraction et faites varier le rapport a/b. Quand a/b = 5, l'ordre p = 5 disparaît. Quand a/b = 3, c'est l'ordre 3 qui manque.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="info-pane" id="tab-coherence">
+        <div class="info-card">
+          <div class="info-card-header">
+            <div class="info-icon" style="background:rgba(56,196,255,.1)">coh.</div>
+            <h3>Cohérence temporelle et spatiale</h3>
+            <span class="info-tag">Condition d'observation</span>
+          </div>
+          <div class="info-card-body">
+            <p class="info-simple">Pour observer des franges, il faut que les deux sources soient <strong>cohérentes</strong> : même fréquence et relation de phase stable dans le temps.</p>
+            <div class="info-grid2">
+              <div class="info-mini-card">
+                <span class="mini-label">Cohérence temporelle</span>
+                Liée à la largeur spectrale Δλ. La longueur de cohérence L_c = λ²/Δλ. Un laser a L_c ≫ 1 m. La lumière blanche a L_c ≈ 1 μm.
+              </div>
+              <div class="info-mini-card">
+                <span class="mini-label">Cohérence spatiale</span>
+                Liée à la taille de la source. Une source étendue brouille les franges. Young utilise une fente source fine devant ses deux fentes pour la garantir.
+              </div>
+            </div>
+            <div class="info-analogy">Un laser possède une cohérence quasi parfaite. Avec la lumière blanche, les franges n'apparaissent qu'au voisinage du centre (ordre 0) — les couleurs se décalent selon λ et brouillent les ordres élevés.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="info-pane" id="tab-applications">
+        <div class="info-card">
+          <div class="info-card-header">
+            <div class="info-icon" style="background:rgba(34,211,164,.1)">app.</div>
+            <h3>Applications contemporaines</h3>
+            <span class="info-tag">Industrie & recherche</span>
+          </div>
+          <div class="info-card-body">
+            <div class="info-grid2">
+              <div class="info-mini-card">
+                <span class="mini-label">Interférométrie LIGO</span>
+                Détection des ondes gravitationnelles par interféromètre de Michelson. Précision : 1/10 000 du diamètre d'un proton.
+              </div>
+              <div class="info-mini-card">
+                <span class="mini-label">Lithographie UV/EUV</span>
+                Fabrication des puces à 2 nm par interférences contrôlées de rayonnement UV extrême.
+              </div>
+              <div class="info-mini-card">
+                <span class="mini-label">OCT médical</span>
+                Tomographie par cohérence optique — imagerie rétinienne en 3D par interférométrie à faible cohérence.
+              </div>
+              <div class="info-mini-card">
+                <span class="mini-label">Métrologie laser</span>
+                Mesure de distances sub-nanométriques par comptage de franges, étalonnage des machines-outils de précision.
+              </div>
+            </div>
+            <div class="info-analogy">La même physique qui fascinait Young en 1801 est aujourd'hui au cœur de l'imagerie médicale, de la fabrication des processeurs et de la détection des trous noirs.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="info-footer-note">Fermez avec <kbd>I</kbd> ou <kbd>Esc</kbd> · Cliquez en dehors pour fermer</div>
+  </div>
+</div>
+
+<!-- ═══ OVERLAY GRAPHE ═══ -->
+<div class="overlay" id="graph-overlay" style="align-items:stretch;padding:0;background:#000">
+  <div style="display:flex;flex-direction:column;width:100%;height:100%">
+    <div id="graph-topbar">
+      <div style="display:flex;align-items:center;gap:14px">
+        <span class="graph-badge">Graphe</span>
+        <div>
+          <div id="graph-title">Intensité I(x)</div>
+          <div id="graph-subtitle">λ=550nm · a=0.20mm · D=1.0m</div>
+        </div>
+      </div>
+      <button class="graph-close-btn" id="graph-close-btn">✕ Fermer <kbd style="font-size:9px;border:1px solid #1e2d4a;border-radius:3px;padding:0 5px;font-family:monospace">G</kbd></button>
+    </div>
+    <div id="graph-main">
+      <canvas id="graph-canvas" width="640" height="340"></canvas>
+      <div id="graph-panel">
+        <div>
+          <div class="graph-section-title">Mode graphe</div>
+          <div class="graph-mode-row">
+            <button class="graph-mode-btn active" data-gmode="intensity">I(x)</button>
+            <button class="graph-mode-btn" data-gmode="phase">δ(x)/λ</button>
+            <button class="graph-mode-btn" data-gmode="orders">Ordres</button>
+            <button class="graph-mode-btn" data-gmode="lambda">Λ sweep</button>
+          </div>
+        </div>
+        <div>
+          <div class="graph-section-title">Données actuelles</div>
+          <div class="graph-row"><span class="graph-key">Interfrange i</span><span class="graph-val" id="g-i">—</span></div>
+          <div class="graph-row"><span class="graph-key">Ordres visibles</span><span class="graph-val" id="g-pmax">—</span></div>
+          <div class="graph-row"><span class="graph-key">Min. diffraction</span><span class="graph-val" id="g-difmin">—</span></div>
+          <div class="graph-row"><span class="graph-key">Ordres manquants</span><span class="graph-val" id="g-missing">—</span></div>
+          <div class="graph-row"><span class="graph-key">Visibilité</span><span class="graph-val" id="g-ratio">∞</span></div>
+        </div>
+        <div style="font-size:11px;color:var(--muted);line-height:1.6">
+          Ligne orange = curseur P<br>
+          Tirets violets = enveloppe sinc²<br>
+          Trait plein = intensité totale
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ OVERLAY MODES ═══ -->
+<div class="overlay" id="modes-overlay">
+  <div class="modal modes-modal">
+    <div id="modes-topbar">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span class="modes-badge">Modes pédagogiques</span>
+        <span style="font-size:13px;color:var(--text)">Ressources pour tuteurs et étudiants</span>
+      </div>
+      <button class="close-btn" id="modes-close">✕</button>
+    </div>
+    <div id="modes-body">
+      <div id="modes-nav">
+        <button class="mode-nav-btn active" data-mmode="concept"><span class="mode-icon">▸</span>Concepts clés</button>
+        <button class="mode-nav-btn" data-mmode="exercice"><span class="mode-icon">▸</span>Exercices guidés</button>
+        <button class="mode-nav-btn" data-mmode="experience"><span class="mode-icon">▸</span>Protocole labo</button>
+        <button class="mode-nav-btn" data-mmode="erreurs"><span class="mode-icon">▸</span>Erreurs courantes</button>
+        <button class="mode-nav-btn" data-mmode="tuteur"><span class="mode-icon">▸</span>Guide tuteur</button>
+      </div>
+      <div id="modes-content">
+        <div class="mode-pane active" id="mmode-concept">
+          <h3>Concepts clés à maîtriser</h3>
+          <div class="mode-step"><div class="mode-step-num">①</div><div class="mode-step-text"><strong>Principe de superposition :</strong> deux ondes peuvent se traverser sans s'altérer. Au passage, leurs amplitudes s'additionnent algébriquement. C'est la base physique de toute interférence.</div></div>
+          <div class="mode-step"><div class="mode-step-num">②</div><div class="mode-step-text"><strong>Différence de marche δ :</strong> si deux rayons issus de S₁ et S₂ parcourent des chemins différents, ils arrivent avec un décalage de phase. δ = a·x/D dans l'approximation des petits angles. C'est δ qui détermine tout.</div></div>
+          <div class="mode-step"><div class="mode-step-num">③</div><div class="mode-step-text"><strong>Interfrange i = λD/a :</strong> la formule centrale. Retenir : i croît avec λ (lumière rouge → franges plus larges) et D, et décroît quand a augmente. Observer l'effet en déplaçant les curseurs.</div></div>
+          <div class="mode-step"><div class="mode-step-num">④</div><div class="mode-step-text"><strong>Distinction interférence / diffraction :</strong> les interférences (cos²) créent le peigne de franges. La diffraction (sinc²) module l'amplitude de l'ensemble. Leur produit donne l'intensité réelle.</div></div>
+          <div class="mode-step"><div class="mode-step-num">⑤</div><div class="mode-step-text"><strong>Cohérence :</strong> condition indispensable. Sans source cohérente, les franges se brouillent. Un laser est idéal. La lumière blanche produit des franges colorées au centre seulement.</div></div>
+        </div>
+        <div class="mode-pane" id="mmode-exercice">
+          <h3>Exercice guidé — Mesure de λ</h3>
+          <div class="mode-step"><div class="mode-step-num">①</div><div class="mode-step-text"><strong>Données :</strong> λ = 632.8 nm (laser He-Ne), a = 0.20 mm, D = 1.50 m, b = 0.04 mm. Reproduire ces valeurs dans la simulation et observer le résultat.</div></div>
+          <div class="mode-step"><div class="mode-step-num">②</div><div class="mode-step-text"><strong>Calculer i :</strong><br>i = λD/a = (632.8×10⁻⁹ × 1.50) / (0.20×10⁻³)<br><span style="font-family:var(--font-mono);color:var(--accent)">i = 4.75×10⁻³ m = 4.75 mm</span><br>Vérifier dans le panneau latéral et la calculatrice.</div></div>
+          <div class="mode-step"><div class="mode-step-num">③</div><div class="mode-step-text"><strong>Ordre manquant :</strong><br>a/b = 0.20/0.04 = 5 → les ordres p = ±5, ±10... sont supprimés par la diffraction. Activez l'enveloppe et placez le curseur sur x = 5 × 4.75 = 23.75 mm.</div></div>
+          <div class="mode-step"><div class="mode-step-num">④</div><div class="mode-step-text"><strong>Inverser le problème — retrouver λ :</strong><br>Si on mesure i = 2.5 mm, a = 0.25 mm, D = 1.25 m, alors :<br>λ = i·a/D = (2.5×0.25×10⁻⁶)/(1.25) = 500 nm (vert). Essayez la calculatrice !</div></div>
+        </div>
+        <div class="mode-pane" id="mmode-experience">
+          <h3>Protocole de laboratoire</h3>
+          <div class="mode-step"><div class="mode-step-num">1</div><div class="mode-step-text"><strong>Matériel :</strong> Laser He-Ne ou diode (λ connue), cache métallique double fente (a = 0.1–0.5 mm), écran blanc, règle millimétrique, banc optique gradué. Optionnel : caméra CCD, pied à coulisse.</div></div>
+          <div class="mode-step"><div class="mode-step-num">2</div><div class="mode-step-text"><strong>Alignement :</strong> centrer le faisceau sur les deux fentes. Les franges doivent être horizontales (fentes verticales). Si elles sont inclinées, corriger l'orientation du cache. Si elles sont trop fines, réduire D ou augmenter a.</div></div>
+          <div class="mode-step"><div class="mode-step-num">3</div><div class="mode-step-text"><strong>Mesures :</strong> (1) Mesurer D avec soin. (2) Repérer 10 franges brillantes consécutives, noter la largeur totale L. (3) Calculer i = L/10. (4) Déduire λ = i·a/D ou a = λ·D/i.</div></div>
+          <div class="mode-step"><div class="mode-step-num">4</div><div class="mode-step-text"><strong>Sources d'erreur typiques :</strong><br>• Vibrations → banc rigide, sol antivibrations.<br>• Valeur de a gravée souvent imprécise → mesurer au microscope.<br>• Ne jamais mesurer un seul interfrange → prendre la moyenne sur 10.</div></div>
+          <div class="mode-step"><div class="mode-step-num">5</div><div class="mode-step-text"><strong>Résultat attendu (He-Ne, a=0.2mm, D=1m) :</strong><br><span style="font-family:var(--font-mono);color:var(--accent)">i = λD/a = 3.16 mm ± 5%</span><br>Incertitude relative typique sur λ : 5–8% avec un montage soigné.</div></div>
+        </div>
+        <div class="mode-pane" id="mmode-erreurs">
+          <h3>Erreurs courantes des étudiants</h3>
+          <div class="mode-step"><div class="mode-step-num">✗</div><div class="mode-step-text"><strong>Confondre a et b :</strong> a est l'<em>écartement</em> entre les centres des fentes (détermine l'interfrange). b est la <em>largeur</em> de chaque fente (détermine l'enveloppe de diffraction). Ces deux paramètres jouent des rôles distincts.</div></div>
+          <div class="mode-step"><div class="mode-step-num">✗</div><div class="mode-step-text"><strong>Oublier les unités :</strong> λ en nm, a en mm, D en m → convertir tout en mètres avant de calculer. i = (550×10⁻⁹ × 1.0) / (0.2×10⁻³) = 2.75×10⁻³ m = 2.75 mm. Ne jamais mélanger les unités.</div></div>
+          <div class="mode-step"><div class="mode-step-num">✗</div><div class="mode-step-text"><strong>Croire que la frange centrale (p=0) dépend de λ :</strong> la frange d'ordre 0 est TOUJOURS au centre géométrique, quelle que soit la longueur d'onde. Ce sont les franges d'ordre ≥1 qui se déplacent avec λ.</div></div>
+          <div class="mode-step"><div class="mode-step-num">✗</div><div class="mode-step-text"><strong>Confondre maximum et minimum :</strong> max d'interférence → δ = p·λ (entier). Min d'interférence → δ = (p+½)·λ (demi-entier). Ne pas confondre avec les minima de diffraction (b·sinθ = k·λ).</div></div>
+          <div class="mode-step"><div class="mode-step-num">✗</div><div class="mode-step-text"><strong>Appliquer sans vérifier l'approximation :</strong> la formule i = λD/a n'est valide que pour a << D (typiquement D/a > 100). Si ce n'est pas le cas, il faut utiliser la formule exacte avec arctan.</div></div>
+        </div>
+        <div class="mode-pane" id="mmode-tuteur">
+          <h3>Guide pour tuteurs — Utilisation en cours</h3>
+          <div class="mode-step"><div class="mode-step-num">▸</div><div class="mode-step-text"><strong>Séquence recommandée :</strong><br>① Lancer le mode guidé (bouton "Guidé") pour une introduction narrative pas à pas.<br>② Montrer l'effet de chaque paramètre avec les sliders en direct.<br>③ Utiliser la calculatrice pédagogique pour faire calculer les étudiants.<br>④ Ouvrir le graphe I(x) et commenter les pics et l'enveloppe.<br>⑤ Terminer avec le mode quantique pour la dualité onde-corpuscule.</div></div>
+          <div class="mode-step"><div class="mode-step-num">1</div><div class="mode-step-text"><strong>Interactivité canvas :</strong> cliquer sur l'écran du dispositif (canvas principal) pour déplacer le point P directement. Le panneau "delta" en bas à droite se met à jour en temps réel. Pratique pour montrer la relation δ ↔ type de frange devant la classe.</div></div>
+          <div class="mode-step"><div class="mode-step-num">2</div><div class="mode-step-text"><strong>Questions à poser en cours :</strong><br>• "Que se passe-t-il si on double D ?" (i double)<br>• "Quelle λ pour avoir i = 5 mm avec a = 0.2mm, D = 2m ?" (λ = 500 nm)<br>• "Pourquoi l'ordre p=5 disparaît-il ?" (a/b = 5 → ordre manquant)<br>• "Quelle est la différence entre i et b ?" (interfrange vs largeur de fente)</div></div>
+          <div class="mode-step"><div class="mode-step-num">3</div><div class="mode-step-text"><strong>Pour l'extension quantique :</strong> ouvrir le mode quantique (X). Laisser s'accumuler les photons. Demander "Est-ce que chaque photon sait où les autres sont allés ?" → non, c'est la fonction d'onde qui interfère, pas les particules entre elles.</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ OVERLAY QUIZ ═══ -->
+<div class="overlay" id="quiz-overlay">
+  <div class="modal" id="quiz-modal">
+    <div id="quiz-topbar">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span class="quiz-badge">Quiz</span>
+        <span style="font-size:13px;font-weight:600;color:var(--text)">Expérience de Young</span>
+      </div>
+      <button class="close-btn" id="quiz-close">✕</button>
+    </div>
+    <div id="quiz-body">
+      <div id="quiz-progress-bar"><div id="quiz-progress-fill"></div></div>
+      <div id="quiz-question-num"></div>
+      <div id="quiz-question"></div>
+      <div id="quiz-options"></div>
+      <div id="quiz-feedback"></div>
+      <button id="quiz-next">Question suivante →</button>
+      <div id="quiz-result">
+        <div id="quiz-score"></div>
+        <div id="quiz-score-label"></div>
+        <button id="quiz-restart">Recommencer le quiz</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ OVERLAY QUANTIQUE ═══ -->
+<div class="overlay" id="quantum-overlay">
+  <div class="modal" id="quantum-modal" style="max-width:760px">
+    <div id="quantum-topbar">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span class="quantum-badge-lg">Mode Quantique</span>
+        <span style="font-size:13px;font-weight:600;color:var(--text)">Photon unique — Dualité onde-corpuscule</span>
+      </div>
+      <button class="close-btn" id="quantum-close">✕</button>
+    </div>
+    <div id="quantum-body">
+      <div id="quantum-canvas-wrap">
+        <canvas id="quantum-canvas" width="700" height="320"></canvas>
+      </div>
+      <div id="quantum-controls">
+        <div id="quantum-stats">
+          <div class="qs-item"><div class="qs-label">Photons émis</div><div class="qs-val" id="qs-count">0</div></div>
+          <div class="qs-item"><div class="qs-label">Franges visibles</div><div class="qs-val" id="qs-fringe">Non encore</div></div>
+          <div class="qs-item"><div class="qs-label">Vitesse</div><div class="qs-val" id="qs-speed">50/s</div></div>
+        </div>
+        <div id="quantum-btn-row">
+          <div id="quantum-speed-wrap">
+            <span>Lenteur</span>
+            <input type="range" id="quantum-speed" min="1" max="200" value="50">
+            <span>Rapide</span>
+          </div>
+          <button class="q-ctrl-btn" id="q-start-btn" onclick="toggleQuantum()">▶ Lancer</button>
+          <button class="q-ctrl-btn danger" onclick="resetQuantum()">↺ Reset</button>
+        </div>
+      </div>
+      <div style="padding:14px 24px;font-size:12px;color:var(--muted);line-height:1.65;border-top:1px solid var(--border)">
+        Chaque point représente un photon détecté individuellement. Bien que chaque impact semble aléatoire, la distribution statistique après des milliers d'impacts révèle exactement le motif d'interférence — comme si chaque photon "savait" où les autres iront. La fonction d'onde interfère, pas les particules.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ OVERLAY COMPARAISON ═══ -->
+<div class="overlay" id="compare-overlay" style="align-items:stretch;padding:0;background:#000">
+  <div id="compare-container">
+    <div id="compare-topbar">
+      <div style="display:flex;align-items:center;gap:14px">
+        <span class="compare-badge">Comparaison</span>
+        <div>
+          <div style="font-size:13px;font-weight:600;color:var(--text);letter-spacing:.06em">Split-screen — Effet d'un paramètre</div>
+          <div style="font-size:11px;color:var(--muted);font-family:var(--font-mono)" id="cmp-subtitle">Paramètre varié : a (écartement des fentes)</div>
+        </div>
+      </div>
+      <button class="graph-close-btn" id="compare-close-btn">✕ Fermer <kbd style="font-size:9px;border:1px solid #1e2d4a;border-radius:3px;padding:0 5px;font-family:monospace">C</kbd></button>
+    </div>
+    <div id="compare-main">
+      <div class="compare-pane">
+        <div class="compare-pane-header">
+          <span class="compare-pane-label">Configuration A</span>
+          <span class="compare-pane-info" id="cmp-info-a">λ=550nm · a=0.20mm</span>
+        </div>
+        <div class="compare-canvas-wrap"><canvas id="cmp-canvas-a"></canvas></div>
+      </div>
+      <div id="compare-divider"></div>
+      <div class="compare-pane">
+        <div class="compare-pane-header">
+          <span class="compare-pane-label b">Configuration B</span>
+          <span class="compare-pane-info" id="cmp-info-b">λ=550nm · a=0.40mm</span>
+        </div>
+        <div class="compare-canvas-wrap"><canvas id="cmp-canvas-b"></canvas></div>
+      </div>
+    </div>
+    <div id="compare-controls">
+      <div class="cmp-ctrl-group">
+        <div class="cmp-ctrl-label">Paramètre à varier</div>
+        <div class="cmp-ctrl-row">
+          <select class="cmp-select" id="cmp-param">
+            <option value="lambda">λ (longueur d'onde)</option>
+            <option value="a" selected>a (écartement fentes)</option>
+            <option value="D">D (distance écran)</option>
+            <option value="b">b (largeur fente)</option>
+          </select>
+        </div>
+      </div>
+      <div class="cmp-ctrl-group">
+        <div class="cmp-ctrl-label">Valeur A</div>
+        <div class="cmp-ctrl-row"><input class="cmp-input" type="number" id="cmp-val-a" value="0.20" step="0.01"></div>
+      </div>
+      <div class="cmp-ctrl-group">
+        <div class="cmp-ctrl-label">Valeur B</div>
+        <div class="cmp-ctrl-row"><input class="cmp-input" type="number" id="cmp-val-b" value="0.40" step="0.01"></div>
+      </div>
+      <div class="cmp-ctrl-group">
+        <div class="cmp-ctrl-label">Comparaison interfrange</div>
+        <div class="cmp-diff" id="cmp-diff">i_A = 2.75mm vs i_B = 1.38mm</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ OVERLAY DUALITÉ ═══ -->
+<div class="overlay" id="duality-overlay">
+  <div class="modal" id="duality-modal">
+    <div id="duality-topbar">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span class="duality-badge">Dualité onde-corpuscule</span>
+        <span style="font-size:13px;font-weight:600;color:var(--text)">L'observateur détruit l'interférence</span>
+      </div>
+      <button class="close-btn" id="duality-close">✕</button>
+    </div>
+    <div id="duality-body">
+      <div id="duality-scene">
+        <canvas id="duality-canvas"></canvas>
+        <div id="duality-detector-panel">
+          <div class="det-title off" id="det-title">Détecteur de fente</div>
+          <div class="det-status off" id="det-status">● Éteint — Franges visibles</div>
+          <div class="det-explanation" id="det-explanation">
+            Le détecteur est <strong>éteint</strong>. On ne sait pas par quelle fente passe chaque photon. La fonction d'onde traverse les <strong>deux fentes simultanément</strong> → interférence.
+          </div>
+        </div>
+      </div>
+      <div id="duality-controls">
+        <div id="duality-stats">
+          <div class="ds-item"><div class="ds-label">Photons</div><div class="ds-val wave" id="ds-count">0</div></div>
+          <div class="ds-item"><div class="ds-label">Mode</div><div class="ds-val wave" id="ds-mode">Onde</div></div>
+          <div class="ds-item"><div class="ds-label">Franges</div><div class="ds-val wave" id="ds-fringe">—</div></div>
+          <div class="ds-item"><div class="ds-label">Visibilité</div><div class="ds-val wave" id="ds-visibility">100%</div></div>
+        </div>
+        <div id="duality-btn-row">
+          <button class="duality-toggle-btn observe-off" id="duality-observe-btn" onclick="toggleDetector()">Activer le détecteur</button>
+          <button class="q-ctrl-btn" id="duality-start-btn" onclick="toggleDuality()">▶ Lancer</button>
+          <button class="q-ctrl-btn danger" onclick="resetDuality()">↺ Reset</button>
+        </div>
+      </div>
+      <div id="duality-info">
+        <strong>Le mystère fondamental :</strong> Quand le détecteur est éteint, chaque photon interfère avec lui-même — il « passe » par les deux fentes. Quand on active le détecteur pour savoir par quelle fente il passe, les franges disparaissent instantanément. L'acte de mesure modifie la réalité quantique. C'est le cœur du problème de la mesure.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ AIDE RACCOURCIS ═══ -->
+<div class="overlay" id="help-overlay">
+  <div class="modal" style="max-width:520px">
+    <div class="info-header">
+      <div class="info-header-left">
+        <div class="info-header-icon">⌨</div>
+        <div class="info-header-text"><h2>Raccourcis clavier</h2><p>Expérience de Young — navigation rapide</p></div>
+      </div>
+      <button class="close-btn" id="help-close">✕</button>
+    </div>
+    <div class="info-body" style="padding:18px 24px 24px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 24px">
+        <div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px dashed var(--border)"><kbd style="display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 6px;border:1px solid var(--border);border-radius:4px;background:rgba(255,255,255,.06);font-family:var(--font-mono);font-size:11px;color:var(--accent)">T</kbd><span style="font-size:12px;color:var(--label)">Théorie / Informations</span></div>
+        <div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px dashed var(--border)"><kbd style="display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 6px;border:1px solid var(--border);border-radius:4px;background:rgba(255,255,255,.06);font-family:var(--font-mono);font-size:11px;color:var(--accent)">P</kbd><span style="font-size:12px;color:var(--label)">Modes pédagogiques</span></div>
+        <div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px dashed var(--border)"><kbd style="display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 6px;border:1px solid var(--border);border-radius:4px;background:rgba(255,255,255,.06);font-family:var(--font-mono);font-size:11px;color:var(--accent)">G</kbd><span style="font-size:12px;color:var(--label)">Graphe I(x)</span></div>
+        <div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px dashed var(--border)"><kbd style="display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 6px;border:1px solid var(--border);border-radius:4px;background:rgba(255,255,255,.06);font-family:var(--font-mono);font-size:11px;color:var(--accent)">Q</kbd><span style="font-size:12px;color:var(--label)">Quiz d'évaluation</span></div>
+        <div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px dashed var(--border)"><kbd style="display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 6px;border:1px solid var(--border);border-radius:4px;background:rgba(255,255,255,.06);font-family:var(--font-mono);font-size:11px;color:var(--accent)">X</kbd><span style="font-size:12px;color:var(--label)">Mode quantique</span></div>
+        <div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px dashed var(--border)"><kbd style="display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 6px;border:1px solid var(--border);border-radius:4px;background:rgba(255,255,255,.06);font-family:var(--font-mono);font-size:11px;color:var(--accent)">C</kbd><span style="font-size:12px;color:var(--label)">Mode comparaison</span></div>
+        <div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px dashed var(--border)"><kbd style="display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 6px;border:1px solid var(--border);border-radius:4px;background:rgba(255,255,255,.06);font-family:var(--font-mono);font-size:11px;color:var(--accent)">D</kbd><span style="font-size:12px;color:var(--label)">Dualité onde-corpuscule</span></div>
+        <div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px dashed var(--border)"><kbd style="display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 6px;border:1px solid var(--border);border-radius:4px;background:rgba(255,255,255,.06);font-family:var(--font-mono);font-size:11px;color:#e0e8ff">?</kbd><span style="font-size:12px;color:var(--label)">Cette aide</span></div>
+        <div style="display:flex;align-items:center;gap:10px;padding:6px 0"><kbd style="display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:22px;padding:0 6px;border:1px solid var(--border);border-radius:4px;background:rgba(255,255,255,.06);font-family:var(--font-mono);font-size:10px;color:#7a96c0">Esc</kbd><span style="font-size:12px;color:var(--label)">Fermer l'overlay</span></div>
+        <div style="display:flex;align-items:center;gap:10px;padding:6px 0"><span style="font-size:11px;color:var(--muted)">Clic canvas → placer le point P</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// ÉTAT DE LA SIMULATION
+// ═══════════════════════════════════════════════════════════════
+const canvas = document.getElementById('main-canvas');
+let ctx = canvas.getContext('2d');
+// Police mise en cache (getComputedStyle force un recalcul de style → coûteux en boucle)
+const FONT_MONO = getComputedStyle(document.body).getPropertyValue('--font-mono');
+
+let state = {
+  lambda: 589.0, a: 0.20, D: 1.0, b: 0.04,
+  whiteLight: false, laser: true,
+  showWaves: true, showPaths: false,
+  showEnvelope: true, showOrders: true,
+  cursorX: 0,
+  animating: false, animT: 0,
+  graphMode: 'intensity',
+  isDraggingCursor: false,
+};
+
+// ── Resize ──────────────────────────────────────────────────────
+function resizeCanvas() {
+  const wrap = document.getElementById('canvas-wrap');
+  canvas.width  = wrap.offsetWidth;
+  canvas.height = wrap.offsetHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', () => { resizeCanvas(); drawScene(); });
+
+// ── λ → couleur ────────────────────────────────────────────────
+
+/* ── Couleur d'une longueur d'onde : CIE 1931 ──────────────────────────────
+   Remplace l'approximation par morceaux dite « de Bruton », qui rendait le
+   589 nm JAUNE au lieu d'orange et le 435,8 nm BLEU au lieu de mauve. C'est
+   exactement le calcul de la page d'accueil du site : ajustements gaussiens de
+   Wyman pour les fonctions colorimétriques, passage en sRGB linéaire, retour
+   dans le gamut par ÉCRÊTAGE des composantes négatives — ajouter du blanc
+   ferait virer le rouge pur au rose. Une seule et même couleur pour une même
+   longueur d'onde, du faisceau du prisme jusqu'ici. */
+function _gaussPM(x, mu, s1, s2){ const t=(x-mu)/(x<mu?s1:s2); return Math.exp(-0.5*t*t); }
+function cieLineaire(l){
+  /* ── Bornes de TEINTE, indispensables ────────────────────────────────
+     Au-delà de 645 nm et en deçà de 420 nm, la chromaticité du spectre a
+     convergé : l'œil ne distingue plus qu'un rouge profond d'un côté, un
+     violet de l'autre, et seule la luminosité continue de baisser.
+     Mais les ajustements gaussiens, eux, continuent de décroître à des
+     vitesses différentes — au-delà de 700 nm la composante Y finit par
+     dépasser X, le rouge passe négatif, et la normalisation par le maximum
+     transforme un résidu infime en VERT SATURÉ. C'est ce que Tom a vu en
+     poussant le curseur de Sagnac : orange à 700, jaune-vert à 720, vert pur
+     à 740. On borne donc la longueur d'onde qui sert à calculer la TEINTE ;
+     l'extinction aux bords, elle, reste fonction de la vraie λ. */
+  l = Math.max(420, Math.min(645, l));
+  const X = 1.056*_gaussPM(l,599.8,37.9,31.0) + 0.362*_gaussPM(l,442.0,16.0,26.7)
+          - 0.065*_gaussPM(l,501.1,20.4,26.2);
+  const Y = 0.821*_gaussPM(l,568.8,46.9,40.5) + 0.286*_gaussPM(l,530.9,16.3,31.1);
+  const Z = 1.217*_gaussPM(l,437.0,11.8,36.0) + 0.681*_gaussPM(l,459.0,26.0,13.8);
+  let r =  3.2406*X - 1.5372*Y - 0.4986*Z;
+  let g = -0.9689*X + 1.8758*Y + 0.0415*Z;
+  let b =  0.0557*X - 0.2040*Y + 1.0570*Z;
+  r=Math.max(0,r); g=Math.max(0,g); b=Math.max(0,b);
+  const m = Math.max(r,g,b) || 1;
+  return [r/m, g/m, b/m];
+}
+function cieSRGB(l){ const c=cieLineaire(l); return [Math.pow(c[0],1/2.2), Math.pow(c[1],1/2.2), Math.pow(c[2],1/2.2)]; }
+
+function lambdaToRGB(lam, alpha=1){
+  const c = cieSRGB(lam);
+  return `rgba(${Math.round(c[0]*255)},${Math.round(c[1]*255)},${Math.round(c[2]*255)},${alpha})`;
+}
+function lambdaToRgbArr(lam){
+  const c = cieSRGB(lam);
+  return [Math.round(c[0]*255), Math.round(c[1]*255), Math.round(c[2]*255)];
+}
+
+// ── Physique ────────────────────────────────────────────────────
+/* i = λD/a, rendu en MILLIMÈTRES.
+   Le facteur de λ était `1e-6` — soit nm→mm — alors que le `*1e3` final suppose
+   un résultat en mètres : l'interfrange sortait 1000 fois trop grande (3500 mm
+   au lieu de 3,5 mm à 700 nm, a = 0,20 mm, D = 1 m). Ce n'était pas qu'une
+   étiquette fausse : les repères d'ordre se placent à `p*i`, comparés à un
+   demi-champ de 15 mm, si bien qu'au-delà de p = 0 ils tombaient tous hors du
+   cadre et disparaissaient du graphe comme du mode comparaison.
+   `1e-9` convertit nm→m, ce qui est la convention de la ligne du minimum de
+   diffraction juste en dessous — les deux calculs sont maintenant homogènes. */
+function getInterfrange(lam_nm,a_mm,D_m){return(lam_nm*1e-9*D_m)/(a_mm*1e-3)*1e3}
+function getIntensity(x_mm,lam_nm,a_mm,D_m,b_mm){
+  const delta=(a_mm*1e-3*x_mm*1e-3)/(lam_nm*1e-9*D_m);
+  const beta=(Math.PI*b_mm*1e-3*x_mm*1e-3)/(lam_nm*1e-9*D_m);
+  const sinc=Math.abs(beta)<1e-10?1:Math.sin(beta)/beta;
+  const interf=Math.cos(Math.PI*delta);
+  return 4*interf*interf*sinc*sinc;
+}
+function getDeltaLambda(x_mm,lam_nm,a_mm,D_m){
+  return(a_mm*x_mm)/(lam_nm*1e-6*D_m*1e3);
+}
+
+// ── Dessin principal ────────────────────────────────────────────
+// Couche statique mise en cache hors-écran : tout sauf les fronts d'onde
+// (qui sont les seuls éléments animés dans le temps). On ne la recalcule
+// que lorsqu'un paramètre change → l'animation se contente de redessiner
+// les fronts d'onde + blit du cache = beaucoup plus fluide.
+const staticCanvas=document.createElement('canvas');
+let staticDirty=true;
+function invalidateStatic(){staticDirty=true;}
+
+function renderStaticLayer(W,H){
+  if(staticCanvas.width!==W)staticCanvas.width=W;
+  if(staticCanvas.height!==H)staticCanvas.height=H;
+  const real=ctx;
+  ctx=staticCanvas.getContext('2d');
+  ctx.clearRect(0,0,W,H);
+  const schemaH=H*0.55,patternY=H*0.60;
+  drawApparatus(0,0,W,schemaH);
+  drawFringePattern(0,patternY,W,H-patternY);
+  ctx=real;
+  staticDirty=false;
+}
+
+function drawScene(){
+  const W=canvas.width,H=canvas.height;
+  const schemaH=H*0.55;
+  ctx.clearRect(0,0,W,H);
+  // Fond du schéma (placé derrière les fronts d'onde)
+  ctx.fillStyle='rgba(5,7,14,0.97)';
+  ctx.fillRect(0,0,W,schemaH);
+  // Fronts d'onde animés — seul élément dépendant du temps
+  if(state.showWaves){
+    const g=getApparatusGeom(W,schemaH);
+    drawWavefronts(g.cx,g.midY,g.slitX,g.s1y,g.s2y,g.screenXd,schemaH,0);
+  }
+  // Couche statique en cache (appareil + graphe I(x))
+  if(staticDirty||staticCanvas.width!==W||staticCanvas.height!==H)renderStaticLayer(W,H);
+  ctx.drawImage(staticCanvas,0,0);
+}
+
+// Positions clés du schéma (partagées entre fonctions)
+function getSchemaLayout(W,H){
+  return{
+    cx:W*0.20,slitX:W*0.42,screenX:W*0.80,midY:H*0.5
+  };
+}
+
+// Géométrie dérivée de l'appareil (partagée fronts d'onde / schéma)
+function getApparatusGeom(W,H){
+  const {cx,slitX,midY:midYrel}=getSchemaLayout(W,H);
+  const midY=midYrel;
+  const a_norm=(state.a-0.05)/(1.0-0.05);
+  const a_px=16+a_norm*(H*0.72-16);
+  const s1y=midY-a_px/2, s2y=midY+a_px/2;
+  const b_norm=(state.b-0.01)/(0.15-0.01);
+  const b_px=2+b_norm*20;
+  const D_norm=(state.D-0.3)/(3.0-0.3);
+  const screenXd=W*(0.58+D_norm*0.24);
+  return {cx,slitX,midY,s1y,s2y,b_px,screenXd};
+}
+
+function drawApparatus(x0,y0,W,H){
+  // Géométrie centralisée (les fronts d'onde + le fond sont gérés par drawScene)
+  const {cx,slitX,midY,s1y,s2y,b_px,screenXd}=getApparatusGeom(W,H);
+
+  // ══════════════════════════════════
+  // 1. SOURCE
+  // ══════════════════════════════════
+  const srcCol = state.whiteLight ? '#fff' : lambdaToRGB(state.lambda);
+  const grad   = ctx.createRadialGradient(cx,midY,0,cx,midY,28);
+  grad.addColorStop(0, state.whiteLight ? 'rgba(255,255,255,0.9)' : lambdaToRGB(state.lambda,0.9));
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.beginPath(); ctx.arc(cx,midY,28,0,Math.PI*2);
+  ctx.fillStyle=grad; ctx.fill();
+  ctx.beginPath(); ctx.arc(cx,midY,6,0,Math.PI*2);
+  ctx.fillStyle=state.whiteLight?'#ffffff':lambdaToRGB(state.lambda); ctx.fill();
+
+  // Rayon incident
+  ctx.beginPath(); ctx.moveTo(cx+28,midY); ctx.lineTo(slitX-4,midY);
+  ctx.strokeStyle = state.whiteLight ? 'rgba(255,255,200,0.3)' : lambdaToRGB(state.lambda,0.3);
+  ctx.lineWidth=1.5; ctx.setLineDash([4,4]); ctx.stroke(); ctx.setLineDash([]);
+
+  // Label source
+  const font = FONT_MONO;
+  ctx.font='10px '+font; ctx.fillStyle='rgba(120,140,180,.6)'; ctx.textAlign='center';
+  ctx.fillText('Source', cx, y0+14);
+  ctx.fillText(state.whiteLight?'blanche':(state.laser?'Laser':'Monochr.'), cx, y0+27);
+
+  // ══════════════════════════════════
+  // 2. PLAN DES FENTES  — cache + fentes
+  // ══════════════════════════════════
+  // Cache opaque principal
+  ctx.fillStyle='#13203a';
+  ctx.fillRect(slitX-5, y0+4, 10, H-8);
+
+  // Fentes ouvertes (b_px de large, centrées sur s1y / s2y)
+  const slitGlow = state.whiteLight ? 'rgba(255,255,200,0.18)' : lambdaToRGB(state.lambda,0.18);
+  const slitEdge = state.whiteLight ? 'rgba(255,255,200,0.5)' : lambdaToRGB(state.lambda,0.55);
+
+  [s1y, s2y].forEach(sy => {
+    // Ouverture nette
+    ctx.clearRect(slitX-5, sy-b_px/2, 10, b_px);
+    // Lueur colorée dans la fente
+    const fg = ctx.createLinearGradient(slitX-5,0,slitX+5,0);
+    fg.addColorStop(0,'rgba(0,0,0,0)'); fg.addColorStop(0.5,slitGlow); fg.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=fg; ctx.fillRect(slitX-5,sy-b_px/2,10,b_px);
+    // Bords de fente (lignes cyan)
+    ctx.strokeStyle=slitEdge; ctx.lineWidth=0.8;
+    ctx.beginPath(); ctx.moveTo(slitX-5,sy-b_px/2); ctx.lineTo(slitX+5,sy-b_px/2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(slitX-5,sy+b_px/2); ctx.lineTo(slitX+5,sy+b_px/2); ctx.stroke();
+  });
+
+  // Labels S1 / S2
+  ctx.font='bold 11px '+font; ctx.fillStyle='rgba(140,170,210,0.9)'; ctx.textAlign='right';
+  ctx.fillText('S₁', slitX-9, s1y+4);
+  ctx.fillText('S₂', slitX-9, s2y+4);
+
+  // ══════════════════════════════════════════════════════
+  // ANNOTATION a — flèche double entre S1 et S2
+  // ══════════════════════════════════════════════════════
+  const annotX_a = slitX + 22;
+  // ligne centrale (cote a)
+  ctx.strokeStyle='rgba(56,196,255,.85)'; ctx.lineWidth=1.2;
+  // trait de S1 à S2
+  ctx.beginPath(); ctx.moveTo(annotX_a, s1y); ctx.lineTo(annotX_a, s2y); ctx.stroke();
+  // flèches haut / bas
+  drawArrowHead(annotX_a, s1y,  'up',   'rgba(56,196,255,.85)');
+  drawArrowHead(annotX_a, s2y,  'down', 'rgba(56,196,255,.85)');
+  // petits tirets horizontaux de référence
+  ctx.strokeStyle='rgba(56,196,255,.35)'; ctx.lineWidth=0.8;
+  [[slitX+5,s1y],[slitX+5,s2y]].forEach(([px,py])=>{
+    ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(annotX_a,py); ctx.stroke();
+  });
+  // label "a"
+  ctx.font='bold 11px '+font; ctx.fillStyle='rgba(56,196,255,.95)'; ctx.textAlign='left';
+  ctx.fillText('a = '+state.a.toFixed(2)+' mm', annotX_a+6, midY+4);
+
+  // ══════════════════════════════════════════════════════
+  // ANNOTATION b — zoom sur la largeur de fente S1
+  // ══════════════════════════════════════════════════════
+  const bLabelX = slitX - 32;
+  ctx.strokeStyle='rgba(34,211,164,.7)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(bLabelX, s1y-b_px/2); ctx.lineTo(bLabelX, s1y+b_px/2); ctx.stroke();
+  drawArrowHead(bLabelX, s1y-b_px/2, 'up',   'rgba(34,211,164,.7)');
+  drawArrowHead(bLabelX, s1y+b_px/2, 'down', 'rgba(34,211,164,.7)');
+  ctx.font='9px '+font; ctx.fillStyle='rgba(34,211,164,.85)'; ctx.textAlign='right';
+  ctx.fillText('b='+state.b.toFixed(3)+'mm', bLabelX-3, s1y+3);
+
+  // ══════════════════════════════════════════════════════
+  // 3. CHEMINS OPTIQUES → P
+  // ══════════════════════════════════════════════════════
+  const cursorPxY = midY - state.cursorX*(H/30);
+
+  if(state.showPaths){
+    // Trajet S1 → P
+    ctx.beginPath(); ctx.moveTo(slitX,s1y); ctx.lineTo(screenXd,cursorPxY);
+    ctx.strokeStyle=lambdaToRGB(state.lambda,0.6); ctx.lineWidth=1.4; ctx.stroke();
+    // Trajet S2 → P
+    ctx.beginPath(); ctx.moveTo(slitX,s2y); ctx.lineTo(screenXd,cursorPxY);
+    ctx.strokeStyle=state.whiteLight?'rgba(100,200,255,.6)':lambdaToRGB(state.lambda,0.45);
+    ctx.lineWidth=1.4; ctx.setLineDash([4,3]); ctx.stroke(); ctx.setLineDash([]);
+
+    // Annotation δ au milieu
+    const d = getDeltaLambda(state.cursorX,state.lambda,state.a,state.D);
+    const mx=(slitX+screenXd)/2, my2=midY+H*0.16;
+    ctx.fillStyle='rgba(249,115,22,.9)';
+    ctx.font='bold 10px '+font; ctx.textAlign='center';
+    ctx.fillText('δ = '+d.toFixed(2)+' λ', mx, my2);
+
+    // Highlight de la différence de marche près de S2
+    const d2_mm = Math.abs(state.a * state.cursorX / (state.D * 1000));
+    const d2_px = Math.min(d2_mm * 8, 40);
+    ctx.beginPath();
+    ctx.moveTo(slitX, s2y);
+    ctx.lineTo(slitX - d2_px, s2y);
+    ctx.strokeStyle='rgba(249,115,22,.5)'; ctx.lineWidth=2;
+    ctx.stroke();
+  }
+
+  // ══════════════════════════════════════════════════════
+  // 4. ANNOTATION D — flèche sous le schéma
+  // ══════════════════════════════════════════════════════
+  const arrowBaseY = y0 + H - 8;
+  // ligne
+  ctx.strokeStyle='rgba(168,85,247,.8)'; ctx.lineWidth=1.2;
+  ctx.beginPath(); ctx.moveTo(slitX, arrowBaseY); ctx.lineTo(screenXd, arrowBaseY); ctx.stroke();
+  // flèches
+  drawArrowHead(slitX,    arrowBaseY, 'left',  'rgba(168,85,247,.8)');
+  drawArrowHead(screenXd, arrowBaseY, 'right', 'rgba(168,85,247,.8)');
+  // tirets verticaux de référence
+  ctx.strokeStyle='rgba(168,85,247,.25)'; ctx.lineWidth=0.8;
+  [[slitX, y0+H-18, y0+H-2],[screenXd, y0+H-18, y0+H-2]].forEach(([px,y1,y2])=>{
+    ctx.beginPath(); ctx.moveTo(px,y1); ctx.lineTo(px,y2); ctx.stroke();
+  });
+  // label D (milieu, au-dessus de la flèche)
+  ctx.font='bold 11px '+font; ctx.fillStyle='rgba(168,85,247,.95)'; ctx.textAlign='center';
+  ctx.fillText('D = '+state.D.toFixed(2)+' m', (slitX+screenXd)/2, arrowBaseY-5);
+
+  // ══════════════════════════════════════════════════════
+  // 5. ÉCRAN + franges + curseur P
+  // ══════════════════════════════════════════════════════
+  // Corps de l'écran
+  ctx.fillStyle='#1e3058';
+  ctx.fillRect(screenXd-3, y0+4, 6, H-8);
+  // Légère lueur sur l'écran
+  const ecranGrad = ctx.createLinearGradient(screenXd-3,0,screenXd+3,0);
+  ecranGrad.addColorStop(0,'rgba(56,80,140,.0)');
+  ecranGrad.addColorStop(0.5,'rgba(56,80,140,.25)');
+  ecranGrad.addColorStop(1,'rgba(56,80,140,.0)');
+  ctx.fillStyle=ecranGrad; ctx.fillRect(screenXd-3,y0+4,6,H-8);
+
+  // Motif de franges sur l'écran
+  drawFringesOnScreen(screenXd, y0+6, H-12, midY);
+
+  // label Écran
+  ctx.font='10px '+font; ctx.fillStyle='rgba(100,130,190,.55)'; ctx.textAlign='center';
+  ctx.fillText('Écran', screenXd, y0+12);
+
+  // ── Curseur P ───────────────────────────────────────
+  ctx.beginPath(); ctx.moveTo(screenXd-24, cursorPxY); ctx.lineTo(screenXd+26, cursorPxY);
+  ctx.strokeStyle='rgba(249,115,22,0.95)'; ctx.lineWidth=2; ctx.stroke();
+  // flèche indicatrice
+  ctx.fillStyle='#f97316'; ctx.font='bold 11px '+font; ctx.textAlign='left';
+  ctx.fillText('P', screenXd+30, cursorPxY+4);
+
+  // Spot lumineux sur l'écran (taille ∝ intensité)
+  const IP  = getIntensity(state.cursorX, state.lambda, state.a, state.D, state.b)/4;
+  const dotR = 3 + IP*9;
+  const spotGrad = ctx.createRadialGradient(screenXd, cursorPxY, 0, screenXd, cursorPxY, dotR+4);
+  const col0 = state.whiteLight ? `rgba(255,255,200,${0.8*IP})` : lambdaToRGB(state.lambda, 0.85*IP);
+  const col1 = state.whiteLight ? 'rgba(255,255,200,0)' : lambdaToRGB(state.lambda, 0);
+  spotGrad.addColorStop(0, col0); spotGrad.addColorStop(1, col1);
+  ctx.beginPath(); ctx.arc(screenXd, cursorPxY, dotR+4, 0, Math.PI*2);
+  ctx.fillStyle=spotGrad; ctx.fill();
+
+  // ══════════════════════════════════════════════════════
+  // 6. INFO λ + i (haut à droite)
+  // ══════════════════════════════════════════════════════
+  const i_mm = getInterfrange(state.lambda, state.a, state.D);
+  const infoX = screenXd + 36;
+  if(infoX + 90 < W){
+    ctx.font='10px '+font; ctx.textAlign='left';
+    ctx.fillStyle='rgba(56,196,255,.8)';
+    ctx.fillText('i = '+i_mm.toFixed(2)+' mm', infoX, y0+20);
+    ctx.fillText('λ = '+state.lambda+' nm',     infoX, y0+33);
+  }
+}
+
+// ── Helper : tête de flèche ──────────────────────────────────
+function drawArrowHead(x, y, dir, color, size=5){
+  ctx.fillStyle=color;
+  ctx.beginPath();
+  if(dir==='up')   { ctx.moveTo(x,y); ctx.lineTo(x-size/2,y+size); ctx.lineTo(x+size/2,y+size); }
+  if(dir==='down') { ctx.moveTo(x,y); ctx.lineTo(x-size/2,y-size); ctx.lineTo(x+size/2,y-size); }
+  if(dir==='left') { ctx.moveTo(x,y); ctx.lineTo(x+size,y-size/2); ctx.lineTo(x+size,y+size/2); }
+  if(dir==='right'){ ctx.moveTo(x,y); ctx.lineTo(x-size,y-size/2); ctx.lineTo(x-size,y+size/2); }
+  ctx.closePath(); ctx.fill();
+}
+
+function drawWavefronts(srcX,srcY,slitX,s1y,s2y,screenXd,H,y0){
+  const t=state.animT,lam_px=22,speed=28;
+  for(let r=(t*speed)%lam_px;r<slitX-srcX;r+=lam_px){
+    ctx.beginPath();ctx.arc(srcX,srcY,r,-Math.PI/2.2,Math.PI/2.2);
+    ctx.strokeStyle=state.whiteLight?'rgba(255,255,200,0.1)':lambdaToRGB(state.lambda,0.1);
+    ctx.lineWidth=1;ctx.stroke();
+  }
+  const maxR=Math.sqrt((screenXd-slitX)**2+H**2);
+  [s1y,s2y].forEach(sy=>{
+    for(let r=(t*speed*1.05)%lam_px;r<maxR;r+=lam_px){
+      const alpha=Math.max(0,0.16-r/maxR*0.14);
+      ctx.beginPath();ctx.arc(slitX,sy,r,0,Math.PI*2);
+      ctx.strokeStyle=state.whiteLight?`rgba(150,220,255,${alpha})`:lambdaToRGB(state.lambda,alpha);
+      ctx.lineWidth=0.8;ctx.stroke();
+    }
+  });
+}
+
+function drawFringesOnScreen(screenX,top,height,midY){
+  const nPts=height;
+  const img=ctx.createImageData(24,nPts);
+  const lambdas=state.whiteLight?[400,440,480,520,560,600,640,680]:[state.lambda];
+  for(let py=0;py<nPts;py++){
+    const x_mm=((midY-(top+py))/height)*30;
+    let R=0,G=0,B=0;
+    for(const lam of lambdas){
+      const I=getIntensity(x_mm,lam,state.a,state.D,state.b);
+      const [lr,lg,lb]=lambdaToRgbArr(lam);
+      const w=state.whiteLight?0.5:1;
+      R+=I*lr*w;G+=I*lg*w;B+=I*lb*w;
+    }
+    const f=state.whiteLight?0.33:0.95;
+    for(let px=0;px<24;px++){
+      const i4=(py*24+px)*4;
+      img.data[i4]=Math.min(255,R*f);
+      img.data[i4+1]=Math.min(255,G*f);
+      img.data[i4+2]=Math.min(255,B*f);
+      img.data[i4+3]=255;
+    }
+  }
+  ctx.putImageData(img,screenX-12,top);
+}
+
+function drawFringePattern(x0,y0,W,H){
+  ctx.fillStyle='rgba(4,6,12,.97)';ctx.fillRect(x0,y0,W,H);
+  ctx.strokeStyle='rgba(26,36,56,.8)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x0+W,y0);ctx.stroke();
+
+  const mL=60,mR=30,plotW=W-mL-mR,plotH=H-26;
+  const baseY=y0+plotH*0.88,xRange=15;
+
+  // Axes
+  ctx.strokeStyle='rgba(26,36,56,1)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(x0+mL,y0+4);ctx.lineTo(x0+mL,baseY+2);
+  ctx.lineTo(x0+mL+plotW,baseY+2);ctx.stroke();
+
+  // Graduations X
+  ctx.fillStyle='rgba(90,110,150,.7)';
+  ctx.font='9px '+FONT_MONO;
+  ctx.textAlign='center';
+  for(let xmm=-12;xmm<=12;xmm+=2){
+    const px=x0+mL+(xmm+xRange)/(2*xRange)*plotW;
+    ctx.beginPath();ctx.moveTo(px,baseY);ctx.lineTo(px,baseY+4);
+    ctx.strokeStyle='rgba(40,55,85,.8)';ctx.lineWidth=0.8;ctx.stroke();
+    ctx.fillText(xmm,px,baseY+14);
+  }
+  ctx.fillStyle='rgba(90,110,150,.6)';
+  ctx.fillText('x (mm)',x0+mL+plotW/2,baseY+24);
+
+  // Label Y
+  ctx.save();ctx.translate(x0+12,y0+plotH/2);ctx.rotate(-Math.PI/2);
+  ctx.fillText('I(x)',0,0);ctx.restore();
+
+  // Enveloppe
+  if(state.showEnvelope){
+    const mainLam=state.whiteLight?550:state.lambda;
+    ctx.beginPath();let first=true;
+    for(let px=0;px<=plotW;px++){
+      const xmm=(px/plotW)*2*xRange-xRange;
+      const beta=(Math.PI*state.b*1e-3*xmm*1e-3)/(mainLam*1e-9*state.D);
+      const sinc=Math.abs(beta)<1e-10?1:Math.sin(beta)/beta;
+      const cy=baseY-sinc*sinc*plotH*0.82;
+      if(first){ctx.moveTo(x0+mL+px,cy);first=false}else ctx.lineTo(x0+mL+px,cy);
+    }
+    ctx.strokeStyle='rgba(168,85,247,.5)';ctx.lineWidth=1.5;
+    ctx.setLineDash([5,4]);ctx.stroke();ctx.setLineDash([]);
+  }
+
+  // Courbes
+  const lambdas=state.whiteLight?[400,440,480,510,540,570,600,640,680]:[state.lambda];
+  for(const lam of lambdas){
+    ctx.beginPath();let first=true;
+    for(let px=0;px<=plotW;px++){
+      const xmm=(px/plotW)*2*xRange-xRange;
+      const I=getIntensity(xmm,lam,state.a,state.D,state.b)/4;
+      const cy=baseY-I*plotH*0.82;
+      if(first){ctx.moveTo(x0+mL+px,cy);first=false}else ctx.lineTo(x0+mL+px,cy);
+    }
+    ctx.strokeStyle=state.whiteLight?lambdaToRGB(lam,0.55):lambdaToRGB(lam,0.92);
+    ctx.lineWidth=state.whiteLight?1:1.8;ctx.stroke();
+  }
+
+  // Ordres
+  if(state.showOrders&&!state.whiteLight){
+    const i_mm=getInterfrange(state.lambda,state.a,state.D);
+    ctx.fillStyle='rgba(56,196,255,.6)';
+    ctx.font='9px '+FONT_MONO;
+    ctx.textAlign='center';
+    for(let p=-10;p<=10;p++){
+      const xmm=p*i_mm;
+      if(Math.abs(xmm)>xRange-0.5)continue;
+      const px=(xmm+xRange)/(2*xRange)*plotW;
+      ctx.fillText('p='+p,x0+mL+px,y0+8);
+      ctx.beginPath();ctx.moveTo(x0+mL+px,y0+10);ctx.lineTo(x0+mL+px,baseY);
+      ctx.strokeStyle='rgba(56,196,255,.07)';ctx.lineWidth=0.7;ctx.stroke();
+    }
+  }
+
+  // Curseur P dans le graphe
+  const curPx=(state.cursorX+xRange)/(2*xRange)*plotW;
+  if(curPx>=0&&curPx<=plotW){
+    ctx.beginPath();ctx.moveTo(x0+mL+curPx,y0+4);ctx.lineTo(x0+mL+curPx,baseY);
+    ctx.strokeStyle='rgba(249,115,22,.85)';ctx.lineWidth=1.8;
+    ctx.setLineDash([3,3]);ctx.stroke();ctx.setLineDash([]);
+
+    const IP=getIntensity(state.cursorX,state.lambda,state.a,state.D,state.b)/4;
+    const dLam=getDeltaLambda(state.cursorX,state.lambda,state.a,state.D);
+    ctx.fillStyle='#f97316';
+    ctx.font='bold 10px '+FONT_MONO;
+    ctx.textAlign=curPx>plotW/2?'right':'left';
+    const tx=curPx>plotW/2?x0+mL+curPx-5:x0+mL+curPx+5;
+    ctx.fillText(`δ = ${dLam.toFixed(2)} λ`,tx,y0+20);
+    ctx.fillText(`I = ${(IP*100).toFixed(0)}%`,tx,y0+32);
+  }
+}
+
+// ── Delta display (panneau flottant) ───────────────────────────
+function updateDeltaDisplay(){
+  const x=state.cursorX;
+  const d=getDeltaLambda(x,state.lambda,state.a,state.D);
+  const IP=getIntensity(x,state.lambda,state.a,state.D,state.b)/4;
+  const p=Math.round(d);
+  const frac=Math.abs(d-Math.round(d));
+
+  document.getElementById('dd-x').textContent=x.toFixed(1)+' mm';
+  document.getElementById('dd-delta').textContent=d.toFixed(3)+' λ';
+  document.getElementById('dd-order').textContent=p>=0?'+'+p:''+p;
+  document.getElementById('dd-intensity').textContent=(IP*100).toFixed(1)+'%';
+
+  const typeEl=document.getElementById('dd-type');
+  const cursInfo=document.getElementById('phys-cursor-info');
+  if(frac<0.12){
+    typeEl.className='dd-type bright';typeEl.textContent='✦ Frange brillante (max)';
+    cursInfo.style.color='var(--accent)';
+    cursInfo.textContent=`x = ${x.toFixed(1)} mm · δ = ${d.toFixed(2)}λ · frange brillante (p=${p})`;
+  } else if(frac>0.38&&frac<0.62){
+    typeEl.className='dd-type dark';typeEl.textContent='◆ Frange sombre (min)';
+    cursInfo.style.color='var(--danger)';
+    cursInfo.textContent=`x = ${x.toFixed(1)} mm · δ = ${d.toFixed(2)}λ · frange sombre`;
+  } else {
+    typeEl.className='dd-type partial';typeEl.textContent='◈ Interférence partielle';
+    cursInfo.style.color='var(--accent3)';
+    cursInfo.textContent=`x = ${x.toFixed(1)} mm · δ = ${d.toFixed(2)}λ · I = ${(IP*100).toFixed(0)}%`;
+  }
+}
+
+// ── Animation ──────────────────────────────────────────────────
+let animRAF=null,lastT=null;
+function startAnim(){
+  if(animRAF)return;state.animating=true;
+  document.getElementById('anim-badge').classList.add('active');
+  document.getElementById('btn-anim').classList.add('active');
+  document.getElementById('btn-anim').textContent='⏸ Anim';
+  function loop(ts){
+    if(!lastT)lastT=ts;
+    state.animT+=(ts-lastT)/1000;lastT=ts;
+    drawScene();animRAF=requestAnimationFrame(loop);
+  }
+  animRAF=requestAnimationFrame(loop);
+}
+function stopAnim(){
+  state.animating=false;
+  document.getElementById('anim-badge').classList.remove('active');
+  document.getElementById('btn-anim').classList.remove('active');
+  document.getElementById('btn-anim').textContent='⏵ Anim';
+  if(animRAF){cancelAnimationFrame(animRAF);animRAF=null;lastT=null}
+  drawScene();
+}
+function toggleAnim(){state.animating?stopAnim():startAnim()}
+
+// ── Mise à jour affichage panel ────────────────────────────────
+function updateDisplay(){
+  const i=getInterfrange(state.lambda,state.a,state.D);
+  const difMin=(state.lambda*1e-9*state.D)/(state.b*1e-3)*1e3;
+  const missingOrd=Math.round(state.a/state.b);
+  document.getElementById('phys-i').textContent=i.toFixed(3)+' mm';
+  document.getElementById('phys-missing').textContent='p = ±'+missingOrd;
+  document.getElementById('phys-difmin').textContent=difMin.toFixed(2)+' mm';
+  document.getElementById('phys-ab').textContent=(state.a/state.b).toFixed(1);
+  document.getElementById('val-cursor').textContent='x = '+state.cursorX.toFixed(1)+' mm';
+  // swatch λ
+  document.getElementById('wl-val').innerHTML=
+    `<span style="display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:middle;margin-right:6px;background:${state.whiteLight?'#fff':lambdaToRGB(state.lambda)};box-shadow:0 0 6px ${lambdaToRGB(state.lambda)}"></span>${state.whiteLight?'Blanc':state.lambda+' nm'}`;
+  invalidateStatic();
+  updateDeltaDisplay();
+}
+
+// ── Sliders ────────────────────────────────────────────────────
+document.getElementById('wl-range').addEventListener('input',e=>{state.lambda=+e.target.value;updateDisplay();invalidateStatic();if(!state.animating)drawScene()});
+document.getElementById('sl-a').addEventListener('input',e=>{state.a=+e.target.value;document.getElementById('val-a').textContent=state.a.toFixed(2)+' mm';updateDisplay();invalidateStatic();if(!state.animating)drawScene()});
+document.getElementById('sl-D').addEventListener('input',e=>{state.D=+e.target.value;document.getElementById('val-D').textContent=state.D.toFixed(2)+' m';updateDisplay();invalidateStatic();if(!state.animating)drawScene()});
+document.getElementById('sl-b').addEventListener('input',e=>{state.b=+e.target.value;document.getElementById('val-b').textContent=state.b.toFixed(3)+' mm';updateDisplay();invalidateStatic();if(!state.animating)drawScene()});
+document.getElementById('sl-cursor').addEventListener('input',e=>{state.cursorX=+e.target.value;updateDisplay();invalidateStatic();if(!state.animating)drawScene()});
+document.getElementById('tog-white').addEventListener('change',e=>{state.whiteLight=e.target.checked;invalidateStatic();if(!state.animating)drawScene()});
+document.getElementById('tog-laser').addEventListener('change',e=>{state.laser=e.target.checked;invalidateStatic();if(!state.animating)drawScene()});
+document.getElementById('tog-waves').addEventListener('change',e=>{state.showWaves=e.target.checked;invalidateStatic();if(!state.animating)drawScene()});
+document.getElementById('tog-paths').addEventListener('change',e=>{state.showPaths=e.target.checked;invalidateStatic();if(!state.animating)drawScene()});
+document.getElementById('tog-envelope').addEventListener('change',e=>{state.showEnvelope=e.target.checked;invalidateStatic();if(!state.animating)drawScene()});
+document.getElementById('tog-orders').addEventListener('change',e=>{state.showOrders=e.target.checked;invalidateStatic();if(!state.animating)drawScene()});
+
+// ── Clic sur le canvas pour déplacer P ─────────────────────────
+canvas.addEventListener('click',e=>{
+  const rect=canvas.getBoundingClientRect();
+  const mx=e.clientX-rect.left,my=e.clientY-rect.top;
+  const W=canvas.width,H=canvas.height;
+  const schemaH=H*0.55,patternY=H*0.60;
+  const {slitX}=getSchemaLayout(W,schemaH);
+  const midY=schemaH*0.5;
+  // Recalcule screenXd comme dans drawApparatus
+  const D_norm=(state.D-0.3)/(3.0-0.3);
+  const screenXd=W*(0.58+D_norm*0.24);
+
+  if(my<schemaH&&mx>slitX){
+    const clickY=my-midY;
+    const xmm=-clickY*(30/schemaH);
+    state.cursorX=Math.max(-15,Math.min(15,xmm));
+    document.getElementById('sl-cursor').value=state.cursorX;
+    updateDisplay();invalidateStatic();if(!state.animating)drawScene();
+    showTuteurPointer(e.clientX,e.clientY);
+  }
+  if(my>patternY){
+    const mL=60,mR=30,plotW=W-mL-mR,xRange=15;
+    const relX=mx-mL;
+    if(relX>=0&&relX<=plotW){
+      const xmm=(relX/plotW)*2*xRange-xRange;
+      state.cursorX=Math.max(-15,Math.min(15,xmm));
+      document.getElementById('sl-cursor').value=state.cursorX;
+      updateDisplay();invalidateStatic();if(!state.animating)drawScene();
+      showTuteurPointer(e.clientX,e.clientY);
+    }
+  }
+});
+
+// ── Glissement fluide du curseur P (drag) ─────────────────────
+function setCursorFromEvent(e){
+  const rect=canvas.getBoundingClientRect();
+  const mx=e.clientX-rect.left,my=e.clientY-rect.top;
+  const W=canvas.width,H=canvas.height;
+  const schemaH=H*0.55,patternY=H*0.60;
+  const {slitX}=getSchemaLayout(W,schemaH);
+  const midY=schemaH*0.5;
+  let xmm=null;
+  if(my<schemaH&&mx>slitX){
+    xmm=-(my-midY)*(30/schemaH);
+  }else if(my>patternY){
+    const mL=60,mR=30,plotW=W-mL-mR,xRange=15;
+    const relX=mx-mL;
+    if(relX>=0&&relX<=plotW)xmm=(relX/plotW)*2*xRange-xRange;
+  }
+  if(xmm===null)return false;
+  state.cursorX=Math.max(-15,Math.min(15,xmm));
+  document.getElementById('sl-cursor').value=state.cursorX;
+  updateDisplay();invalidateStatic();
+  return true;
+}
+canvas.addEventListener('pointerdown',e=>{
+  if(setCursorFromEvent(e)){state.isDraggingCursor=true;canvas.setPointerCapture(e.pointerId);}
+});
+canvas.addEventListener('pointermove',e=>{
+  if(state.isDraggingCursor)setCursorFromEvent(e);
+});
+['pointerup','pointercancel'].forEach(ev=>canvas.addEventListener(ev,()=>{state.isDraggingCursor=false;}));
+canvas.style.cursor='crosshair';
+
+function showTuteurPointer(cx,cy){
+  const tp=document.getElementById('tuteur-pointer');
+  tp.style.left=cx+'px';tp.style.top=cy+'px';
+  tp.classList.add('active');
+  clearTimeout(tp._timeout);
+  tp._timeout=setTimeout(()=>tp.classList.remove('active'),1200);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// GRAPHE I(x)
+// ═══════════════════════════════════════════════════════════════
+let graphMode='intensity';
+
+function drawGraph(){
+  const gc=document.getElementById('graph-canvas');
+  const gctx=gc.getContext('2d');
+  const W=gc.width,H=gc.height;
+  gctx.clearRect(0,0,W,H);
+  gctx.fillStyle='#02040c';gctx.fillRect(0,0,W,H);
+  const mL=60,mR=30,mT=34,mB=44;
+  const pW=W-mL-mR,pH=H-mT-mB;
+  if(graphMode==='intensity')drawGraphIntensity(gctx,mL,mT,pW,pH);
+  else if(graphMode==='phase')drawGraphPhase(gctx,mL,mT,pW,pH);
+  else if(graphMode==='orders')drawGraphOrders(gctx,mL,mT,pW,pH);
+  else if(graphMode==='lambda')drawGraphLambda(gctx,mL,mT,pW,pH);
+
+  const i_mm=getInterfrange(state.lambda,state.a,state.D);
+  const diffMin_mm=(state.lambda*1e-9*state.D)/(state.b*1e-3)*1e3;
+  const missing=Math.round(state.a/state.b);
+  document.getElementById('g-i').textContent=i_mm.toFixed(3)+' mm';
+  document.getElementById('g-pmax').textContent='±'+Math.floor(12/i_mm);
+  document.getElementById('g-ratio').textContent=state.laser?'∞':'~10';
+  document.getElementById('g-difmin').textContent=diffMin_mm.toFixed(2)+' mm';
+  document.getElementById('g-missing').textContent='±'+missing+', ±'+missing*2+'...';
+  document.getElementById('graph-subtitle').textContent=`λ=${state.lambda}nm · a=${state.a.toFixed(2)}mm · D=${state.D.toFixed(2)}m · b=${state.b.toFixed(3)}mm`;
+}
+
+function drawGraphAxes(gc,mL,mT,pW,pH,xRange){
+  const baseY=mT+pH;
+  gc.strokeStyle='rgba(30,42,64,1)';gc.lineWidth=1;
+  gc.beginPath();gc.moveTo(mL,mT);gc.lineTo(mL,baseY+2);gc.lineTo(mL+pW,baseY+2);gc.stroke();
+  gc.fillStyle='rgba(80,105,145,.65)';gc.font='9px monospace';gc.textAlign='center';
+  for(let xmm=-12;xmm<=12;xmm+=3){
+    const px=mL+(xmm+xRange)/(2*xRange)*pW;
+    gc.beginPath();gc.moveTo(px,baseY+2);gc.lineTo(px,baseY+6);
+    gc.strokeStyle='rgba(40,55,80,.8)';gc.lineWidth=0.8;gc.stroke();
+    gc.fillStyle='rgba(80,105,145,.65)';gc.fillText(xmm,px,baseY+16);
+  }
+  gc.fillText('x (mm)',mL+pW/2,baseY+28);
+  gc.save();gc.translate(mL-44,mT+pH/2);gc.rotate(-Math.PI/2);gc.fillText('I normalisée',0,0);gc.restore();
+  // Grid horizontale légère
+  for(let v=0.25;v<=1;v+=0.25){
+    const py=baseY-v*pH*0.88;
+    gc.beginPath();gc.moveTo(mL,py);gc.lineTo(mL+pW,py);
+    gc.strokeStyle='rgba(30,44,70,.6)';gc.lineWidth=0.5;gc.stroke();
+    gc.fillStyle='rgba(70,95,135,.55)';gc.textAlign='right';gc.font='8px monospace';
+    gc.fillText(v.toFixed(2),mL-5,py+3);
+  }
+}
+
+function drawGraphIntensity(gc,mL,mT,pW,pH){
+  const xRange=15;drawGraphAxes(gc,mL,mT,pW,pH,xRange);
+  const baseY=mT+pH;
+  const lambdas=state.whiteLight?[400,440,480,520,560,600,640,680]:[state.lambda];
+  // Enveloppe
+  if(state.showEnvelope){
+    gc.beginPath();
+    for(let px=0;px<=pW;px++){
+      const xmm=(px/pW)*2*xRange-xRange;
+      const beta=(Math.PI*state.b*1e-3*xmm*1e-3)/(state.lambda*1e-9*state.D);
+      const sinc=Math.abs(beta)<1e-10?1:Math.sin(beta)/beta;
+      const cy=baseY-sinc*sinc*pH*0.88;
+      px===0?gc.moveTo(mL+px,cy):gc.lineTo(mL+px,cy);
+    }
+    gc.strokeStyle='rgba(168,85,247,.5)';gc.lineWidth=1.5;gc.setLineDash([6,4]);gc.stroke();gc.setLineDash([]);
+  }
+  for(const lam of lambdas){
+    gc.beginPath();
+    for(let px=0;px<=pW;px++){
+      const xmm=(px/pW)*2*xRange-xRange;
+      const I=getIntensity(xmm,lam,state.a,state.D,state.b)/4;
+      const cy=baseY-I*pH*0.88;
+      px===0?gc.moveTo(mL+px,cy):gc.lineTo(mL+px,cy);
+    }
+    gc.strokeStyle=lambdaToRGB(lam,state.whiteLight?0.55:0.9);
+    gc.lineWidth=state.whiteLight?1:2;gc.stroke();
+  }
+  // Curseur
+  const cpx=(state.cursorX+xRange)/(2*xRange)*pW;
+  gc.beginPath();gc.moveTo(mL+cpx,mT);gc.lineTo(mL+cpx,mT+pH);
+  gc.strokeStyle='rgba(249,115,22,.8)';gc.lineWidth=1.5;gc.setLineDash([3,3]);gc.stroke();gc.setLineDash([]);
+  // Titre graphe
+  gc.fillStyle='rgba(200,216,240,.5)';gc.font='bold 11px monospace';gc.textAlign='center';
+  gc.fillText('I(x) = 4I₀ · cos²(πax/λD) · sinc²(πbx/λD)',mL+pW/2,mT-12);
+}
+
+function drawGraphPhase(gc,mL,mT,pW,pH){
+  const xRange=15;drawGraphAxes(gc,mL,mT,pW,pH,xRange);
+  const baseY=mT+pH/2;
+  gc.beginPath();
+  for(let px=0;px<=pW;px++){
+    const xmm=(px/pW)*2*xRange-xRange;
+    const delta=getDeltaLambda(xmm,state.lambda,state.a,state.D);
+    const cy=baseY-(delta/10)*pH*0.4;
+    px===0?gc.moveTo(mL+px,cy):gc.lineTo(mL+px,cy);
+  }
+  gc.strokeStyle=lambdaToRGB(state.lambda,0.85);gc.lineWidth=2;gc.stroke();
+  gc.beginPath();gc.moveTo(mL,baseY);gc.lineTo(mL+pW,baseY);
+  gc.strokeStyle='rgba(255,255,255,.12)';gc.lineWidth=0.8;gc.stroke();
+  gc.fillStyle='rgba(90,120,170,.75)';gc.font='10px monospace';gc.textAlign='left';
+  gc.fillText('δ/λ — Différence de marche en unités de λ (pente = a/λD)',mL+5,mT+16);
+  // Marquer les entiers (maxima)
+  for(let p=-6;p<=6;p++){
+    const xmm=p*(state.lambda*1e-6*state.D*1e3)/state.a;
+    if(Math.abs(xmm)>xRange)continue;
+    const px=mL+(xmm+xRange)/(2*xRange)*pW;
+    gc.beginPath();gc.arc(px,baseY-(p/10)*pH*0.4,3,0,Math.PI*2);
+    gc.fillStyle=p===0?'rgba(34,211,164,.8)':'rgba(56,196,255,.6)';gc.fill();
+  }
+}
+
+function drawGraphOrders(gc,mL,mT,pW,pH){
+  const xRange=15;drawGraphAxes(gc,mL,mT,pW,pH,xRange);
+  const i_mm=getInterfrange(state.lambda,state.a,state.D);
+  const baseY=mT+pH;
+  for(let p=-10;p<=10;p++){
+    const xmm=p*i_mm;
+    if(Math.abs(xmm)>xRange)continue;
+    const px=(xmm+xRange)/(2*xRange)*pW;
+    const I=getIntensity(xmm,state.lambda,state.a,state.D,state.b)/4;
+    const h=I*pH*0.88;
+    gc.fillStyle=I<0.02?'rgba(255,77,109,.3)':lambdaToRGB(state.lambda,0.8);
+    gc.fillRect(mL+px-5,baseY-h,10,h);
+    if(I>0.01){gc.fillStyle='rgba(56,196,255,.8)';gc.font='9px monospace';gc.textAlign='center';gc.fillText(p,mL+px,baseY-h-5)}
+    else{gc.fillStyle='rgba(255,77,109,.7)';gc.font='9px monospace';gc.textAlign='center';gc.fillText('✗'+p,mL+px,baseY-h-5)}
+  }
+  gc.fillStyle='rgba(200,216,240,.4)';gc.font='bold 11px monospace';gc.textAlign='center';
+  gc.fillText('Intensité par ordre (barres). ✗ = ordre manquant (sinc²=0)',mL+pW/2,mT-12);
+}
+
+function drawGraphLambda(gc,mL,mT,pW,pH){
+  const xRange=15,baseY=mT+pH;
+  drawGraphAxes(gc,mL,mT,pW,pH,xRange);
+  const lambdas=[400,450,500,550,600,650,700];
+  for(const lam of lambdas){
+    gc.beginPath();
+    for(let px=0;px<=pW;px++){
+      const xmm=(px/pW)*2*xRange-xRange;
+      const I=getIntensity(xmm,lam,state.a,state.D,state.b)/4;
+      const cy=baseY-I*pH*0.88;
+      px===0?gc.moveTo(mL+px,cy):gc.lineTo(mL+px,cy);
+    }
+    gc.strokeStyle=lambdaToRGB(lam,0.65);gc.lineWidth=1;gc.stroke();
+  }
+  gc.fillStyle='rgba(200,216,240,.45)';gc.font='bold 11px monospace';gc.textAlign='center';
+  gc.fillText('Superposition de λ = 400…700 nm (chaque couleur = une longueur d\'onde)',mL+pW/2,mT-12);
+}
+
+document.querySelectorAll('.graph-mode-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.graph-mode-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    graphMode=btn.dataset.gmode;
+    drawGraph();
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════
+// MODE QUANTIQUE
+// ═══════════════════════════════════════════════════════════════
+let quantumRunning=false,quantumRAF=null,quantumPhotons=[],quantumCount=0;
+let qSpeed=50,qLastT=null;
+
+function openQuantumMode(){
+  document.getElementById('quantum-badge').classList.add('active');
+  openOverlay('quantum-overlay');
+  drawQuantumCanvas();
+}
+
+function getQuantumProbDist(){
+  // Calcule la distribution de probabilité = I(x) normalisée
+  const W=700,nBins=700;
+  const dist=new Float32Array(nBins);
+  let total=0;
+  for(let i=0;i<nBins;i++){
+    const xmm=(i/nBins)*30-15;
+    const I=getIntensity(xmm,state.lambda,state.a,state.D,state.b)/4;
+    dist[i]=I;total+=I;
+  }
+  // Cumulative
+  const cdf=new Float32Array(nBins);
+  let acc=0;
+  for(let i=0;i<nBins;i++){acc+=dist[i]/total;cdf[i]=acc}
+  return{cdf,nBins};
+}
+
+let qDist=null;
+function sampleQuantumX(){
+  if(!qDist)qDist=getQuantumProbDist();
+  const r=Math.random();
+  let lo=0,hi=qDist.nBins-1;
+  while(lo<hi){const mid=(lo+hi)>>1;qDist.cdf[mid]<r?lo=mid+1:hi=mid}
+  return(lo/qDist.nBins)*30-15;
+}
+
+function addPhotons(n){
+  for(let k=0;k<n;k++){
+    const x=sampleQuantumX();
+    const y=Math.random()*2-1; // dispersion verticale légère
+    quantumPhotons.push({x,y,a:0.8+Math.random()*0.2});
+    quantumCount++;
+  }
+}
+
+function drawQuantumCanvas(){
+  const qc=document.getElementById('quantum-canvas');
+  const qctx=qc.getContext('2d');
+  const W=qc.width,H=qc.height;
+
+  qctx.fillStyle='#01020a';qctx.fillRect(0,0,W,H);
+
+  const mL=60,mR=20,mT=20,mB=50;
+  const pW=W-mL-mR,pH=H-mT-mB;
+  const baseY=mT+pH,xRange=15;
+
+  // Axes
+  qctx.strokeStyle='rgba(30,42,64,.9)';qctx.lineWidth=1;
+  qctx.beginPath();qctx.moveTo(mL,mT);qctx.lineTo(mL,baseY+2);qctx.lineTo(mL+pW,baseY+2);qctx.stroke();
+  qctx.fillStyle='rgba(80,100,140,.7)';qctx.font='9px monospace';qctx.textAlign='center';
+  for(let xmm=-12;xmm<=12;xmm+=3){
+    const px=mL+(xmm+xRange)/(2*xRange)*pW;
+    qctx.fillText(xmm,px,baseY+14);
+  }
+  qctx.fillText('Position x sur l\'écran (mm)',mL+pW/2,baseY+28);
+
+  // Courbe théorique I(x) en transparence
+  qctx.beginPath();
+  for(let px=0;px<=pW;px++){
+    const xmm=(px/pW)*2*xRange-xRange;
+    const I=getIntensity(xmm,state.lambda,state.a,state.D,state.b)/4;
+    const cy=baseY-I*pH*0.88;
+    px===0?qctx.moveTo(mL+px,cy):qctx.lineTo(mL+px,cy);
+  }
+  qctx.strokeStyle=lambdaToRGB(state.lambda,0.25);qctx.lineWidth=1.5;
+  qctx.setLineDash([4,6]);qctx.stroke();qctx.setLineDash([]);
+
+  // Points quantiques
+  const n=quantumPhotons.length;
+  for(let i=0;i<n;i++){
+    const ph=quantumPhotons[i];
+    const px=mL+(ph.x+xRange)/(2*xRange)*pW;
+    const py=baseY-10-Math.random()*pH*0.85; // dispersion verticale aléatoire (simulation)
+    // On utilise la vraie position y basée sur l'indice
+    const trueY=baseY-20-((i%Math.max(1,Math.floor(pH*0.85)))/Math.max(1,Math.floor(pH*0.85)))*pH*0.7;
+    qctx.beginPath();qctx.arc(px,trueY,1.2,0,Math.PI*2);
+    qctx.fillStyle=lambdaToRGB(state.lambda,ph.a);qctx.fill();
+  }
+
+  // Histogramme en bas
+  const nBins=120;
+  const bins=new Int32Array(nBins);
+  for(const ph of quantumPhotons){
+    const bi=Math.floor((ph.x+xRange)/(2*xRange)*nBins);
+    if(bi>=0&&bi<nBins)bins[bi]++;
+  }
+  const maxBin=Math.max(1,...bins);
+  const barH=Math.min(40,pH*0.18);
+  for(let b=0;b<nBins;b++){
+    const h=(bins[b]/maxBin)*barH;
+    const px=mL+(b/nBins)*pW;
+    const bw=pW/nBins+1;
+    qctx.fillStyle=lambdaToRGB(state.lambda,0.7);
+    qctx.fillRect(px,baseY-h,bw,h);
+  }
+
+  // Titre
+  qctx.fillStyle='rgba(34,211,164,.6)';qctx.font='bold 11px monospace';qctx.textAlign='center';
+  qctx.fillText(`${quantumCount} photons — Distribution statistique ≈ I(x)`,mL+pW/2,mT+14);
+
+  // Visibilité des franges
+  const vis=quantumCount>200?'Oui — franges émergent':'Non encore...'
+  document.getElementById('qs-count').textContent=quantumCount.toLocaleString('fr');
+  document.getElementById('qs-fringe').textContent=vis;
+  document.getElementById('qs-speed').textContent=qSpeed+'/s';
+}
+
+// Recalcule la distribution si les paramètres changent
+function invalidateQDist(){qDist=null}
+
+function toggleQuantum(){
+  if(quantumRunning){
+    quantumRunning=false;
+    if(quantumRAF){cancelAnimationFrame(quantumRAF);quantumRAF=null;qLastT=null}
+    document.getElementById('q-start-btn').textContent='▶ Lancer';
+  } else {
+    quantumRunning=true;
+    document.getElementById('q-start-btn').textContent='⏸ Pause';
+    function qloop(ts){
+      if(!qLastT)qLastT=ts;
+      const dt=(ts-qLastT)/1000;qLastT=ts;
+      const n=Math.round(qSpeed*dt);
+      addPhotons(Math.min(n,50));
+      drawQuantumCanvas();
+      if(quantumRunning)quantumRAF=requestAnimationFrame(qloop);
+    }
+    quantumRAF=requestAnimationFrame(qloop);
+  }
+}
+
+function resetQuantum(){
+  quantumRunning=false;
+  if(quantumRAF){cancelAnimationFrame(quantumRAF);quantumRAF=null;qLastT=null}
+  document.getElementById('q-start-btn').textContent='▶ Lancer';
+  quantumPhotons=[];quantumCount=0;qDist=null;
+  drawQuantumCanvas();
+}
+
+document.getElementById('quantum-speed').addEventListener('input',e=>{qSpeed=+e.target.value});
+
+// ═══════════════════════════════════════════════════════════════
+// CALCULATRICE PÉDAGOGIQUE
+// ═══════════════════════════════════════════════════════════════
+function calcSolve(target){
+  document.querySelectorAll('.calc-solve-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('calc-btn-'+target).classList.add('active');
+  document.querySelectorAll('.calc-field input').forEach(i=>i.classList.remove('solved'));
+
+  const lambda=parseFloat(document.getElementById('calc-lambda').value);
+  const i_val=parseFloat(document.getElementById('calc-i').value);
+  const a_val=parseFloat(document.getElementById('calc-a').value);
+  const D_val=parseFloat(document.getElementById('calc-D').value);
+  const res=document.getElementById('calc-result');
+
+  try {
+    if(target==='lambda'){
+      if(isNaN(i_val)||isNaN(a_val)||isNaN(D_val)){res.textContent='Remplir i, a et D';return}
+      const lam=i_val*1e-3*a_val*1e-3/D_val*1e9;
+      document.getElementById('calc-lambda').value=lam.toFixed(1);
+      document.getElementById('calc-lambda').classList.add('solved');
+      res.textContent=`→ λ = ${lam.toFixed(1)} nm`;
+    } else if(target==='i'){
+      if(isNaN(lambda)||isNaN(a_val)||isNaN(D_val)){res.textContent='Remplir λ, a et D';return}
+      const i2=lambda*1e-9*D_val/(a_val*1e-3)*1e3;
+      document.getElementById('calc-i').value=i2.toFixed(3);
+      document.getElementById('calc-i').classList.add('solved');
+      res.textContent=`→ i = ${i2.toFixed(3)} mm`;
+    } else if(target==='a'){
+      if(isNaN(lambda)||isNaN(i_val)||isNaN(D_val)){res.textContent='Remplir λ, i et D';return}
+      const a2=lambda*1e-9*D_val/(i_val*1e-3)*1e3;
+      document.getElementById('calc-a').value=a2.toFixed(3);
+      document.getElementById('calc-a').classList.add('solved');
+      res.textContent=`→ a = ${a2.toFixed(3)} mm`;
+    } else if(target==='D'){
+      if(isNaN(lambda)||isNaN(i_val)||isNaN(a_val)){res.textContent='Remplir λ, i et a';return}
+      const D2=i_val*1e-3*a_val*1e-3/(lambda*1e-9);
+      document.getElementById('calc-D').value=D2.toFixed(3);
+      document.getElementById('calc-D').classList.add('solved');
+      res.textContent=`→ D = ${D2.toFixed(3)} m`;
+    }
+  } catch(err){res.textContent='Erreur de calcul'}
+
+  // Synchroniser avec la simulation si cohérent
+  if(!isNaN(parseFloat(document.getElementById('calc-lambda').value)))
+    res.textContent+=' ✓';
+}
+
+// Pré-remplir calculatrice avec état actuel
+function syncCalcWithState(){
+  document.getElementById('calc-lambda').value=state.lambda;
+  document.getElementById('calc-i').value=getInterfrange(state.lambda,state.a,state.D).toFixed(3);
+  document.getElementById('calc-a').value=state.a.toFixed(2);
+  document.getElementById('calc-D').value=state.D.toFixed(2);
+  document.getElementById('calc-result').textContent='';
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MODE GUIDÉ PAS À PAS
+// ═══════════════════════════════════════════════════════════════
+const GUIDED_STEPS=[
+  {text:`<strong>Bienvenue dans la visite guidée !</strong><br>Nous allons explorer l'expérience de Young pas à pas. Une source lumineuse éclaire deux fentes très fines. Observez le schéma : la source est à gauche, les fentes au centre, l'écran à droite.`,action:()=>{}},
+  {text:`<strong>Étape 1 — Les fronts d'onde.</strong><br>Activez l'animation (bouton "Anim" ou touche A). Vous voyez des cercles concentriques quitter chaque fente S₁ et S₂ — ce sont les <em>fronts d'onde</em> secondaires (principe de Huygens).`,action:()=>{startAnim()}},
+  {text:`<strong>Étape 2 — L'interférence constructive.</strong><br>Le curseur P est au centre (x = 0). À cet endroit, les deux ondes parcourent exactement le même chemin : δ = 0. Elles arrivent <em>en phase</em> → frange brillante d'ordre 0.`,action:()=>{state.cursorX=0;document.getElementById('sl-cursor').value=0;updateDisplay();invalidateStatic();if(!state.animating)drawScene()}},
+  {text:`<strong>Étape 3 — L'interférence destructive.</strong><br>Le curseur se déplace vers la première frange sombre. Ici δ = λ/2 : les ondes arrivent en <em>opposition de phase</em> — elles s'annulent. Intensité = 0.`,action:()=>{const i=getInterfrange(state.lambda,state.a,state.D);state.cursorX=i/2;document.getElementById('sl-cursor').value=state.cursorX;updateDisplay();invalidateStatic();if(!state.animating)drawScene()}},
+  {text:`<strong>Étape 4 — Le premier ordre brillant.</strong><br>En allant encore plus loin, on atteint δ = λ, soit x = i = λD/a. C'est l'<em>ordre 1</em>. Regardez le panneau flottant : l'intensité revient à 100%.`,action:()=>{const i=getInterfrange(state.lambda,state.a,state.D);state.cursorX=i;document.getElementById('sl-cursor').value=state.cursorX;updateDisplay();invalidateStatic();if(!state.animating)drawScene()}},
+  {text:`<strong>Étape 5 — Effet de λ.</strong><br>Faites varier la longueur d'onde (slider λ). Avec une lumière plus rouge (grande λ), l'interfrange <em>i = λD/a</em> augmente : les franges s'élargissent. Avec le violet, elles se resserrent.`,action:()=>{state.cursorX=0;document.getElementById('sl-cursor').value=0;updateDisplay();invalidateStatic();if(!state.animating)drawScene()}},
+  {text:`<strong>Étape 6 — Effet de l'écartement a.</strong><br>Réduisez maintenant l'écartement des fentes "a". L'interfrange augmente (i = λD/<em>a</em>). En rapprochant les fentes, on dilate le motif d'interférence — et inversement.`,action:()=>{}},
+  {text:`<strong>Étape 7 — L'enveloppe de diffraction.</strong><br>Activez "Enveloppe diffraction". Les tirets violets montrent le sinc² — certains ordres disparaissent (ordres manquants). C'est la diffraction par chaque fente qui module les interférences.`,action:()=>{state.showEnvelope=true;document.getElementById('tog-envelope').checked=true;invalidateStatic();if(!state.animating)drawScene()}},
+  {text:`<strong>Fin de la visite.</strong><br>Vous connaissez maintenant les mécanismes fondamentaux ! Explorez librement, ouvrez le graphe I(x) avec G, testez le quiz avec Q, ou découvrez la version quantique avec X. Bonne physique !`,action:()=>{}},
+];
+let guidedStep=0;
+
+function startGuided(){
+  guidedStep=0;
+  document.getElementById('guided-panel').classList.add('active');
+  document.getElementById('shortcuts').style.display='none';
+  renderGuidedStep();
+  document.getElementById('btn-guided').classList.add('active');
+}
+function renderGuidedStep(){
+  const s=GUIDED_STEPS[guidedStep];
+  document.getElementById('guided-text').innerHTML=s.text;
+  document.getElementById('guided-step-num').textContent=(guidedStep+1)+'/'+GUIDED_STEPS.length;
+  document.getElementById('guided-prev').disabled=guidedStep===0;
+  document.getElementById('guided-next').disabled=guidedStep===GUIDED_STEPS.length-1;
+  s.action();
+}
+document.getElementById('guided-next').addEventListener('click',()=>{if(guidedStep<GUIDED_STEPS.length-1){guidedStep++;renderGuidedStep()}});
+document.getElementById('guided-prev').addEventListener('click',()=>{if(guidedStep>0){guidedStep--;renderGuidedStep()}});
+document.getElementById('guided-close').addEventListener('click',()=>{document.getElementById('guided-panel').classList.remove('active');document.getElementById('btn-guided').classList.remove('active');document.getElementById('shortcuts').style.display=''});
+
+// ═══════════════════════════════════════════════════════════════
+// QUIZ
+// ═══════════════════════════════════════════════════════════════
+const QUIZ_QUESTIONS=[
+  {q:"Quelle est la formule de l'interfrange i dans l'expérience de Young ?",opts:["i = λa/D","i = λD/a","i = aD/λ","i = λ/(aD)"],ans:1,fb:"L'interfrange i = λD/a. Plus λ est grande (rouge), plus les franges sont écartées. Plus a est grand (fentes rapprochées), plus les franges sont serrées. D joue le même rôle que λ."},
+  {q:"Que se passe-t-il si on double la distance D entre les fentes et l'écran ?",opts:["L'interfrange est divisé par 2","L'interfrange est multiplié par 2","L'interfrange reste identique","Le nombre de franges double"],ans:1,fb:"i = λD/a : i est proportionnel à D. Doubler D double l'interfrange. Attention : cela ne change pas le nombre de franges mais les rend plus larges — et donc plus faciles à mesurer au labo."},
+  {q:"Au centre de l'écran (x = 0), quelle est la différence de marche δ ?",opts:["δ = λ/2","δ = λ","δ = 0","δ = 2λ"],ans:2,fb:"En x = 0, les deux chemins S₁P et S₂P sont identiques : δ = 0. On a toujours une interférence constructive au centre, quelle que soit la longueur d'onde. C'est la frange centrale d'ordre p = 0."},
+  {q:"Pour une frange sombre, la différence de marche est :",opts:["δ = p·λ (p entier)","δ = (p+½)·λ (p entier)","δ = 0","δ = p·λ/2 (p impair seulement)"],ans:1,fb:"Une frange sombre apparaît quand les ondes arrivent en opposition de phase, soit δ = (2p+1)·λ/2 = (p+½)·λ. L'amplitude résultante est nulle, donc I = 0."},
+  {q:"Avec de la lumière blanche, quel ordre est toujours blanc/achromatique ?",opts:["L'ordre p = ±1","Tous les ordres","L'ordre p = 0 (central)","Aucun ordre n'est achromatique"],ans:2,fb:"La frange centrale (p = 0) est toujours au centre géométrique quelle que soit λ. Toutes les longueurs d'onde interfèrent constructivement en x = 0. Les autres ordres sont colorés car leur position dépend de λ."},
+  {q:"L'enveloppe sinc² dans le motif d'interférence est due à :",opts:["L'interférence entre les deux fentes","La diffraction par chaque fente individuelle de largeur b","La cohérence de la source","La distance D à l'écran"],ans:1,fb:"Chaque fente de largeur b produit seule un motif de diffraction en sinc²(πbx/λD). Ce motif module l'amplitude du réseau d'interférences. Plus b est petit, plus l'enveloppe est large et englobe plus d'ordres."},
+  {q:"Un ordre manquant apparaît quand :",opts:["a/b est un nombre non entier","Un maximum d'interférence coïncide avec un minimum de diffraction (p = k·a/b)","La source n'est pas cohérente","D est trop grand"],ans:1,fb:"L'ordre p est manquant quand a·sinθ = p·λ (max interférence) ET b·sinθ = k·λ (min diffraction), ce qui donne p/k = a/b. Si a/b = 5, les ordres p = 5, 10... disparaissent."},
+  {q:"Dans l'expérience de Young avec des électrons envoyés un par un, on observe :",opts:["Deux bandes correspondant aux deux fentes","Un impact aléatoire sans motif","Des franges d'interférence qui émergent progressivement","L'impact est toujours entre les deux fentes"],ans:2,fb:"Chaque électron laisse un impact localisé (corpuscule), mais après des milliers d'impacts, le motif statistique révèle les franges d'interférence. L'électron interfère avec lui-même — il passe par les deux fentes simultanément."},
+  {q:"On mesure i = 2.5 mm, a = 0.25 mm, D = 1.25 m. Quelle est la longueur d'onde ?",opts:["500 nm","400 nm","625 nm","750 nm"],ans:0,fb:"λ = i·a/D = (2.5×10⁻³ × 0.25×10⁻³) / 1.25 = 500×10⁻⁹ m = 500 nm (vert). C'est la méthode classique de mesure de λ au laboratoire — utilisez la calculatrice pour vérifier !"},
+  {q:"Que se passe-t-il si on rapproche les deux fentes (a → 0) ?",opts:["Les franges disparaissent","L'interfrange diminue → franges plus serrées","L'interfrange augmente → franges de plus en plus larges","L'intensité maximale double"],ans:2,fb:"i = λD/a → quand a→0, i→∞. Les franges s'élargissent jusqu'à ne former qu'une tache diffuse (limite fente unique). Réduire a augmente la diffraction et dilate le motif d'interférence."},
+  {q:"Pour observer des franges d'interférence, la source doit être :",opts:["Très lumineuse","Cohérente (même fréquence, relation de phase stable)","De grande étendue spatiale","Nécessairement un laser"],ans:1,fb:"La cohérence est indispensable. Une source incohérente (ex: ampoule) produit des fronts d'onde aléatoires qui se brouillent. Young utilisait initialement une fente source fine devant les deux fentes pour garantir la cohérence spatiale."},
+  {q:"La formule complète de l'intensité en double fente est :",opts:["I = I₀·cos²(φ)","I = 4I₀·cos²(πax/λD)·sinc²(πbx/λD)","I = 2I₀·(1 + cos δ)","I = I₀·sinc²(πbx/λD)"],ans:1,fb:"L'intensité résulte du produit de deux facteurs : cos² (interférences entre S₁ et S₂, dépend de a) et sinc² (diffraction par chaque fente de largeur b). Le facteur 4I₀ montre que le maximum vaut 4 fois l'intensité d'une fente seule."},
+];
+
+let quizState={idx:0,score:0,answered:false,shuffled:[]};
+function initQuiz(){
+  quizState={idx:0,score:0,answered:false,shuffled:[...QUIZ_QUESTIONS].sort(()=>Math.random()-.5)};
+  document.getElementById('quiz-result').classList.remove('show');
+  document.getElementById('quiz-options').style.display='';
+  renderQuestion();
+}
+function renderQuestion(){
+  const q=quizState.shuffled[quizState.idx];
+  const total=quizState.shuffled.length;
+  document.getElementById('quiz-progress-fill').style.width=(quizState.idx/total*100)+'%';
+  document.getElementById('quiz-question-num').textContent=`Question ${quizState.idx+1} / ${total}`;
+  document.getElementById('quiz-question').textContent=q.q;
+  document.getElementById('quiz-feedback').classList.remove('show');
+  document.getElementById('quiz-next').classList.remove('show');
+  quizState.answered=false;
+  const optsDiv=document.getElementById('quiz-options');optsDiv.innerHTML='';
+  q.opts.forEach((opt,i)=>{
+    const btn=document.createElement('div');btn.className='quiz-opt';btn.textContent=opt;
+    btn.addEventListener('click',()=>answerQuiz(i));optsDiv.appendChild(btn);
+  });
+}
+function answerQuiz(chosen){
+  if(quizState.answered)return;quizState.answered=true;
+  const q=quizState.shuffled[quizState.idx];
+  const opts=document.querySelectorAll('.quiz-opt');
+  opts.forEach((o,i)=>{o.classList.add('disabled');if(i===q.ans)o.classList.add('correct');else if(i===chosen&&chosen!==q.ans)o.classList.add('wrong')});
+  if(chosen===q.ans)quizState.score++;
+  const fb=document.getElementById('quiz-feedback');
+  fb.innerHTML=(chosen===q.ans?'✓ ':'✗ ')+q.fb;fb.classList.add('show');
+  document.getElementById('quiz-next').classList.add('show');
+  document.getElementById('quiz-next').textContent=quizState.idx<quizState.shuffled.length-1?'Question suivante →':'Voir mes résultats';
+}
+document.getElementById('quiz-next').addEventListener('click',()=>{
+  quizState.idx++;
+  if(quizState.idx>=quizState.shuffled.length)showQuizResult();else renderQuestion();
+});
+function showQuizResult(){
+  document.getElementById('quiz-options').style.display='none';
+  document.getElementById('quiz-feedback').classList.remove('show');
+  document.getElementById('quiz-next').classList.remove('show');
+  document.getElementById('quiz-progress-fill').style.width='100%';
+  document.getElementById('quiz-score').textContent=quizState.score+'/'+quizState.shuffled.length;
+  const pct=quizState.score/quizState.shuffled.length;
+  document.getElementById('quiz-score-label').textContent=
+    pct>=0.9?'Excellent ! Vous maîtrisez l\'expérience de Young !':
+    pct>=0.7?'Très bien ! Quelques détails à réviser.':
+    pct>=0.5?'Passable — relisez la théorie et re-explorez la simulation.':
+    'Courage ! Parcourez la simulation puis recommencez.';
+  document.getElementById('quiz-result').classList.add('show');
+  document.getElementById('quiz-question').textContent='';
+  document.getElementById('quiz-question-num').textContent='Résultats';
+}
+document.getElementById('quiz-restart').addEventListener('click',initQuiz);
+
+// ═══════════════════════════════════════════════════════════════
+// OVERLAYS
+// ═══════════════════════════════════════════════════════════════
+function openOverlay(id){
+  document.getElementById(id).classList.add('visible');
+  if(id==='graph-overlay')drawGraph();
+  if(id==='quantum-overlay')drawQuantumCanvas();
+  if(id==='compare-overlay'){setTimeout(()=>{resizeCompareCanvases();updateCompare()},60)}
+  if(id==='duality-overlay'){setTimeout(()=>{resizeDualityCanvas();drawDualityCanvas()},60)}
+}
+function closeOverlay(id){
+  document.getElementById(id).classList.remove('visible');
+  if(id==='quantum-overlay'){
+    document.getElementById('quantum-badge').classList.remove('active');
+    if(quantumRunning)toggleQuantum();
+  }
+}
+
+document.getElementById('info-close').addEventListener('click',()=>closeOverlay('info-overlay'));
+document.getElementById('info-overlay').addEventListener('click',e=>{if(e.target===document.getElementById('info-overlay'))closeOverlay('info-overlay')});
+document.querySelectorAll('.info-tab').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    document.querySelectorAll('.info-tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.info-pane').forEach(p=>p.classList.remove('active'));
+    tab.classList.add('active');document.getElementById('tab-'+tab.dataset.tab).classList.add('active');
+  });
+});
+
+document.getElementById('graph-close-btn').addEventListener('click',()=>closeOverlay('graph-overlay'));
+
+document.getElementById('quiz-close').addEventListener('click',()=>closeOverlay('quiz-overlay'));
+document.getElementById('quiz-overlay').addEventListener('click',e=>{if(e.target===document.getElementById('quiz-overlay'))closeOverlay('quiz-overlay')});
+
+document.getElementById('modes-close').addEventListener('click',()=>closeOverlay('modes-overlay'));
+document.getElementById('modes-overlay').addEventListener('click',e=>{if(e.target===document.getElementById('modes-overlay'))closeOverlay('modes-overlay')});
+document.querySelectorAll('.mode-nav-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.mode-nav-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.mode-pane').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');document.getElementById('mmode-'+btn.dataset.mmode).classList.add('active');
+  });
+});
+
+document.getElementById('quantum-close').addEventListener('click',()=>closeOverlay('quantum-overlay'));
+document.getElementById('quantum-overlay').addEventListener('click',e=>{if(e.target===document.getElementById('quantum-overlay'))closeOverlay('quantum-overlay')});
+
+// ═══════════════════════════════════════════════════════════════
+// MODE COMPARAISON SPLIT-SCREEN
+// ═══════════════════════════════════════════════════════════════
+let cmpState = {param:'a', valA:0.20, valB:0.40, base:{}};
+
+function openCompareMode(){
+  cmpState.base = {lambda:state.lambda, a:state.a, D:state.D, b:state.b};
+  setCompareDefaults(document.getElementById('cmp-param').value);
+  openOverlay('compare-overlay');
+  setTimeout(()=>{resizeCompareCanvases();updateCompare()},60);
+}
+
+function setCompareDefaults(param){
+  const defaults={lambda:[cmpState.base.lambda,Math.min(700,cmpState.base.lambda+100)],a:[cmpState.base.a,Math.min(1.0,cmpState.base.a*2)],D:[cmpState.base.D,Math.min(3.0,cmpState.base.D*1.5)],b:[cmpState.base.b,Math.min(0.15,cmpState.base.b*2)]};
+  const steps={lambda:1,a:0.01,D:0.05,b:0.005};
+  const names={lambda:'λ (longueur d\'onde)',a:'a (écartement des fentes)',D:'D (distance fentes-écran)',b:'b (largeur de fente)'};
+  document.getElementById('cmp-val-a').value=defaults[param][0];
+  document.getElementById('cmp-val-b').value=defaults[param][1];
+  document.getElementById('cmp-val-a').step=steps[param];
+  document.getElementById('cmp-val-b').step=steps[param];
+  document.getElementById('cmp-subtitle').textContent='Paramètre varié : '+names[param];
+  cmpState.valA=defaults[param][0]; cmpState.valB=defaults[param][1]; cmpState.param=param;
+}
+
+document.getElementById('cmp-param').addEventListener('change',function(){setCompareDefaults(this.value);updateCompare()});
+document.getElementById('cmp-val-a').addEventListener('input',updateCompare);
+document.getElementById('cmp-val-b').addEventListener('input',updateCompare);
+
+function resizeCompareCanvases(){
+  ['cmp-canvas-a','cmp-canvas-b'].forEach(id=>{const c=document.getElementById(id);const w=c.parentElement;c.width=w.offsetWidth;c.height=w.offsetHeight});
+}
+window.addEventListener('resize',()=>{if(document.getElementById('compare-overlay').classList.contains('visible')){resizeCompareCanvases();updateCompare()}});
+
+function updateCompare(){
+  const param=document.getElementById('cmp-param').value;
+  cmpState.param=param;
+  cmpState.valA=parseFloat(document.getElementById('cmp-val-a').value)||cmpState.valA;
+  cmpState.valB=parseFloat(document.getElementById('cmp-val-b').value)||cmpState.valB;
+  const sA={...cmpState.base}; sA[param]=cmpState.valA;
+  const sB={...cmpState.base}; sB[param]=cmpState.valB;
+  const u={lambda:'nm',a:'mm',D:'m',b:'mm'};
+  document.getElementById('cmp-info-a').textContent=`λ=${sA.lambda}nm · a=${sA.a.toFixed?sA.a.toFixed(2):sA.a}mm · D=${sA.D}m · b=${sA.b}mm`;
+  document.getElementById('cmp-info-b').textContent=`λ=${sB.lambda}nm · a=${sB.a.toFixed?sB.a.toFixed(2):sB.a}mm · D=${sB.D}m · b=${sB.b}mm`;
+  const iA=getInterfrange(sA.lambda,sA.a,sA.D);
+  const iB=getInterfrange(sB.lambda,sB.a,sB.D);
+  document.getElementById('cmp-diff').textContent=`i_A = ${iA.toFixed(2)}mm  vs  i_B = ${iB.toFixed(2)}mm  (×${(iB/iA).toFixed(2)})`;
+  drawComparePane('cmp-canvas-a',sA);
+  drawComparePane('cmp-canvas-b',sB);
+}
+
+function drawComparePane(canvasId,st){
+  const c=document.getElementById(canvasId);const gc=c.getContext('2d');
+  const W=c.width,H=c.height;if(W<10||H<10)return;
+  gc.clearRect(0,0,W,H);gc.fillStyle='#02040c';gc.fillRect(0,0,W,H);
+  const font=FONT_MONO;
+  // Fringe strip
+  const stripW=36,stripX=8,nPts=H;
+  const img=gc.createImageData(stripW,nPts);
+  for(let py=0;py<nPts;py++){
+    const x_mm=((H/2-py)/H)*30;
+    const I=getIntensity(x_mm,st.lambda,st.a,st.D,st.b);
+    const[lr,lg,lb]=lambdaToRgbArr(st.lambda);
+    for(let px=0;px<stripW;px++){const i4=(py*stripW+px)*4;img.data[i4]=Math.min(255,I*lr*.95);img.data[i4+1]=Math.min(255,I*lg*.95);img.data[i4+2]=Math.min(255,I*lb*.95);img.data[i4+3]=255;}
+  }
+  gc.putImageData(img,stripX,0);
+  // Graph
+  const mL=stripX+stripW+18,mR=16,mT=28,mB=38;
+  const pW=W-mL-mR,pH=H-mT-mB;if(pW<20||pH<20)return;
+  const baseY=mT+pH,xRange=15;
+  gc.strokeStyle='rgba(26,36,56,.9)';gc.lineWidth=1;
+  gc.beginPath();gc.moveTo(mL,mT);gc.lineTo(mL,baseY+2);gc.lineTo(mL+pW,baseY+2);gc.stroke();
+  gc.fillStyle='rgba(90,110,150,.6)';gc.font='8px '+font;gc.textAlign='center';
+  for(let xmm=-12;xmm<=12;xmm+=4){gc.fillText(xmm,mL+(xmm+xRange)/(2*xRange)*pW,baseY+12)}
+  gc.fillText('x (mm)',mL+pW/2,baseY+24);
+  // Envelope
+  gc.beginPath();
+  for(let px=0;px<=pW;px++){const xmm=(px/pW)*2*xRange-xRange;const beta=(Math.PI*st.b*1e-3*xmm*1e-3)/(st.lambda*1e-9*st.D);const sinc=Math.abs(beta)<1e-10?1:Math.sin(beta)/beta;const cy=baseY-sinc*sinc*pH*.85;px===0?gc.moveTo(mL+px,cy):gc.lineTo(mL+px,cy)}
+  gc.strokeStyle='rgba(168,85,247,.35)';gc.lineWidth=1;gc.setLineDash([4,4]);gc.stroke();gc.setLineDash([]);
+  // Intensity
+  gc.beginPath();
+  for(let px=0;px<=pW;px++){const xmm=(px/pW)*2*xRange-xRange;const I=getIntensity(xmm,st.lambda,st.a,st.D,st.b)/4;const cy=baseY-I*pH*.85;px===0?gc.moveTo(mL+px,cy):gc.lineTo(mL+px,cy)}
+  gc.strokeStyle=lambdaToRGB(st.lambda,.85);gc.lineWidth=2;gc.stroke();
+  // Info
+  const i_mm=getInterfrange(st.lambda,st.a,st.D);
+  gc.fillStyle='rgba(56,196,255,.8)';gc.font='bold 11px '+font;gc.textAlign='left';
+  gc.fillText('i = '+i_mm.toFixed(2)+' mm',mL+5,mT+14);
+  gc.fillStyle=lambdaToRGB(st.lambda,.7);gc.font='10px '+font;
+  gc.fillText('λ='+st.lambda+'nm  a='+(st.a.toFixed?st.a.toFixed(2):st.a)+'mm',mL+5,mT+28);
+  // Order markers
+  gc.fillStyle='rgba(56,196,255,.3)';gc.font='8px '+font;gc.textAlign='center';
+  for(let p=-8;p<=8;p++){const xmm=p*i_mm;if(Math.abs(xmm)>xRange-1)continue;const px=(xmm+xRange)/(2*xRange)*pW;gc.beginPath();gc.moveTo(mL+px,baseY);gc.lineTo(mL+px,baseY-pH*.08);gc.strokeStyle='rgba(56,196,255,.06)';gc.lineWidth=.5;gc.stroke()}
+}
+
+document.getElementById('compare-close-btn').addEventListener('click',()=>closeOverlay('compare-overlay'));
+
+// ═══════════════════════════════════════════════════════════════
+// MODE DUALITÉ — Expérience which-path
+// ═══════════════════════════════════════════════════════════════
+let dualityState={running:false,observing:false,photons:[],count:0,raf:null,lastT:null,dist:null};
+
+function openDualityMode(){openOverlay('duality-overlay');setTimeout(()=>{resizeDualityCanvas();drawDualityCanvas()},60)}
+
+function resizeDualityCanvas(){const c=document.getElementById('duality-canvas');const w=c.parentElement;c.width=w.offsetWidth;c.height=w.offsetHeight}
+window.addEventListener('resize',()=>{if(document.getElementById('duality-overlay').classList.contains('visible')){resizeDualityCanvas();drawDualityCanvas()}});
+
+function getDualityDist(){
+  const nBins=700;const dist=new Float32Array(nBins);let total=0;
+  for(let i=0;i<nBins;i++){
+    const xmm=(i/nBins)*30-15;let I;
+    if(dualityState.observing){
+      // No interference — just single-slit diffraction
+      const beta=(Math.PI*state.b*1e-3*xmm*1e-3)/(state.lambda*1e-9*state.D);
+      const sinc=Math.abs(beta)<1e-10?1:Math.sin(beta)/beta;
+      I=sinc*sinc;
+    }else{
+      I=getIntensity(xmm,state.lambda,state.a,state.D,state.b)/4;
+    }
+    dist[i]=Math.max(0,I);total+=dist[i];
+  }
+  const cdf=new Float32Array(nBins);let acc=0;
+  for(let i=0;i<nBins;i++){acc+=dist[i]/total;cdf[i]=acc}
+  return{cdf,nBins};
+}
+
+function sampleDualityX(){
+  if(!dualityState.dist)dualityState.dist=getDualityDist();
+  const r=Math.random();let lo=0,hi=dualityState.dist.nBins-1;
+  while(lo<hi){const mid=(lo+hi)>>1;dualityState.dist.cdf[mid]<r?lo=mid+1:hi=mid}
+  return(lo/dualityState.dist.nBins)*30-15;
+}
+
+function addDualityPhotons(n){
+  for(let k=0;k<n;k++){
+    const x=sampleDualityX();
+    const slit=dualityState.observing?(Math.random()<.5?1:2):0;
+    dualityState.photons.push({x,slit,a:.8+Math.random()*.2});dualityState.count++;
+  }
+}
+
+function toggleDetector(){
+  dualityState.observing=!dualityState.observing;
+  dualityState.dist=null;dualityState.photons=[];dualityState.count=0;
+  updateDetectorUI();drawDualityCanvas();
+}
+
+function updateDetectorUI(){
+  const btn=document.getElementById('duality-observe-btn');
+  const title=document.getElementById('det-title');
+  const status=document.getElementById('det-status');
+  const expl=document.getElementById('det-explanation');
+  const modeEl=document.getElementById('ds-mode');
+  const visEl=document.getElementById('ds-visibility');
+  if(dualityState.observing){
+    btn.className='duality-toggle-btn observe-on';btn.textContent='Désactiver le détecteur';
+    title.className='det-title on';
+    status.className='det-status on';status.textContent='● Allumé — Franges détruites !';
+    expl.innerHTML='Le détecteur est <strong>allumé</strong>. On sait par quelle fente passe chaque photon. La fonction d\'onde <strong>s\'effondre</strong> → plus d\'interférence, seulement de la diffraction.';
+    modeEl.textContent='Corpuscule';modeEl.className='ds-val particle';
+    visEl.textContent='0%';visEl.className='ds-val particle';
+  }else{
+    btn.className='duality-toggle-btn observe-off';btn.textContent='Activer le détecteur';
+    title.className='det-title off';
+    status.className='det-status off';status.textContent='● Éteint — Franges visibles';
+    expl.innerHTML='Le détecteur est <strong>éteint</strong>. On ne sait pas par quelle fente passe chaque photon. La fonction d\'onde traverse les <strong>deux fentes simultanément</strong> → interférence.';
+    modeEl.textContent='Onde';modeEl.className='ds-val wave';
+    visEl.textContent='100%';visEl.className='ds-val wave';
+  }
+}
+
+function drawDualityCanvas(){
+  const c=document.getElementById('duality-canvas');const gc=c.getContext('2d');
+  const W=c.width,H=c.height;if(W<10||H<10)return;
+  gc.clearRect(0,0,W,H);gc.fillStyle='#01020a';gc.fillRect(0,0,W,H);
+  const font=FONT_MONO;
+  const mL=60,mR=20,mT=20,mB=50;
+  const pW=W-mL-mR,pH=H-mT-mB;if(pW<20||pH<20)return;
+  const baseY=mT+pH,xRange=15;
+  // Axes
+  gc.strokeStyle='rgba(30,42,64,.9)';gc.lineWidth=1;
+  gc.beginPath();gc.moveTo(mL,mT);gc.lineTo(mL,baseY+2);gc.lineTo(mL+pW,baseY+2);gc.stroke();
+  gc.fillStyle='rgba(80,100,140,.7)';gc.font='9px '+font;gc.textAlign='center';
+  for(let xmm=-12;xmm<=12;xmm+=3)gc.fillText(xmm,mL+(xmm+xRange)/(2*xRange)*pW,baseY+14);
+  gc.fillText('Position x sur l\'écran (mm)',mL+pW/2,baseY+28);
+  // Interference pattern (ghost)
+  gc.beginPath();
+  for(let px=0;px<=pW;px++){const xmm=(px/pW)*2*xRange-xRange;const I=getIntensity(xmm,state.lambda,state.a,state.D,state.b)/4;const cy=baseY-I*pH*.88;px===0?gc.moveTo(mL+px,cy):gc.lineTo(mL+px,cy)}
+  gc.strokeStyle=dualityState.observing?'rgba(56,196,255,.07)':'rgba(56,196,255,.22)';
+  gc.lineWidth=1.5;gc.setLineDash([4,6]);gc.stroke();gc.setLineDash([]);
+  // Diffraction-only (ghost)
+  gc.beginPath();
+  for(let px=0;px<=pW;px++){const xmm=(px/pW)*2*xRange-xRange;const beta=(Math.PI*state.b*1e-3*xmm*1e-3)/(state.lambda*1e-9*state.D);const sinc=Math.abs(beta)<1e-10?1:Math.sin(beta)/beta;const cy=baseY-sinc*sinc*pH*.88;px===0?gc.moveTo(mL+px,cy):gc.lineTo(mL+px,cy)}
+  gc.strokeStyle=dualityState.observing?'rgba(249,115,22,.22)':'rgba(249,115,22,.07)';
+  gc.lineWidth=1.5;gc.setLineDash([4,6]);gc.stroke();gc.setLineDash([]);
+  // Photon dots
+  for(let i=0;i<dualityState.photons.length;i++){
+    const ph=dualityState.photons[i];
+    const px=mL+(ph.x+xRange)/(2*xRange)*pW;
+    const trueY=baseY-20-((i%Math.max(1,Math.floor(pH*.82)))/Math.max(1,Math.floor(pH*.82)))*pH*.68;
+    gc.beginPath();gc.arc(px,trueY,1.3,0,Math.PI*2);
+    if(dualityState.observing){gc.fillStyle=ph.slit===1?'rgba(56,196,255,.8)':'rgba(249,115,22,.8)'}
+    else{gc.fillStyle=lambdaToRGB(state.lambda,ph.a)}
+    gc.fill();
+  }
+  // Histogram
+  const nBins=120;const bins=new Int32Array(nBins);
+  for(const ph of dualityState.photons){const bi=Math.floor((ph.x+xRange)/(2*xRange)*nBins);if(bi>=0&&bi<nBins)bins[bi]++}
+  const maxBin=Math.max(1,...bins);const barH=Math.min(40,pH*.18);
+  for(let b=0;b<nBins;b++){const h=(bins[b]/maxBin)*barH;const px=mL+(b/nBins)*pW;gc.fillStyle=dualityState.observing?'rgba(249,115,22,.5)':lambdaToRGB(state.lambda,.6);gc.fillRect(px,baseY-h,pW/nBins+1,h)}
+  // Title
+  gc.fillStyle=dualityState.observing?'rgba(249,115,22,.6)':'rgba(168,85,247,.6)';
+  gc.font='bold 11px '+font;gc.textAlign='center';
+  gc.fillText(dualityState.observing?`${dualityState.count} photons — DÉTECTEUR ACTIF — Pas d'interférence`:`${dualityState.count} photons — Détecteur off — Interférence`,mL+pW/2,mT+14);
+  // Legend when observing
+  if(dualityState.observing&&dualityState.count>10){
+    gc.font='10px '+font;gc.textAlign='left';
+    gc.fillStyle='rgba(56,196,255,.7)';gc.fillText('● Fente S₁',mL+pW-120,mT+30);
+    gc.fillStyle='rgba(249,115,22,.7)';gc.fillText('● Fente S₂',mL+pW-120,mT+44);
+  }
+  document.getElementById('ds-count').textContent=dualityState.count.toLocaleString('fr');
+  document.getElementById('ds-fringe').textContent=dualityState.count>200?(dualityState.observing?'Non !':'Oui'):'—';
+}
+
+function toggleDuality(){
+  if(dualityState.running){
+    dualityState.running=false;if(dualityState.raf){cancelAnimationFrame(dualityState.raf);dualityState.raf=null;dualityState.lastT=null}
+    document.getElementById('duality-start-btn').textContent='▶ Lancer';
+  }else{
+    dualityState.running=true;document.getElementById('duality-start-btn').textContent='⏸ Pause';
+    function dloop(ts){
+      if(!dualityState.lastT)dualityState.lastT=ts;
+      const dt=(ts-dualityState.lastT)/1000;dualityState.lastT=ts;
+      addDualityPhotons(Math.min(Math.round(50*dt),50));
+      drawDualityCanvas();
+      if(dualityState.running)dualityState.raf=requestAnimationFrame(dloop);
+    }
+    dualityState.raf=requestAnimationFrame(dloop);
+  }
+}
+
+function resetDuality(){
+  dualityState.running=false;if(dualityState.raf){cancelAnimationFrame(dualityState.raf);dualityState.raf=null;dualityState.lastT=null}
+  document.getElementById('duality-start-btn').textContent='▶ Lancer';
+  dualityState.photons=[];dualityState.count=0;dualityState.dist=null;drawDualityCanvas();
+}
+
+document.getElementById('duality-close').addEventListener('click',()=>{closeOverlay('duality-overlay');if(dualityState.running)toggleDuality()});
+document.getElementById('duality-overlay').addEventListener('click',e=>{if(e.target===document.getElementById('duality-overlay')){closeOverlay('duality-overlay');if(dualityState.running)toggleDuality()}});
+document.getElementById('compare-close-btn').addEventListener('click',()=>closeOverlay('compare-overlay'));
+
+// ═══════════════════════════════════════════════════════════════
+// CAPTURE D'ÉCRAN
+// ═══════════════════════════════════════════════════════════════
+function captureScreenshot(){
+  const link = document.createElement('a');
+  const date = new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);
+  link.download = `Young_${date}.png`;
+  link.href = document.getElementById('main-canvas').toDataURL('image/png');
+  link.click();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// RACCOURCIS CLAVIER
+// ═══════════════════════════════════════════════════════════════
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;
+  if(e.key==='?'||e.key==='/'){document.getElementById('help-overlay').classList.contains('visible')?closeOverlay('help-overlay'):openOverlay('help-overlay');return;}
+  switch(e.key.toUpperCase()){
+    case 'T': document.getElementById('info-overlay').classList.contains('visible')?closeOverlay('info-overlay'):openOverlay('info-overlay');break;
+    case 'G': document.getElementById('graph-overlay').classList.contains('visible')?closeOverlay('graph-overlay'):openOverlay('graph-overlay');break;
+    case 'P': document.getElementById('modes-overlay').classList.contains('visible')?closeOverlay('modes-overlay'):openOverlay('modes-overlay');break;
+    case 'Q': if(!document.getElementById('quiz-overlay').classList.contains('visible')){initQuiz();openOverlay('quiz-overlay')}else closeOverlay('quiz-overlay');break;
+    case 'X': document.getElementById('quantum-overlay').classList.contains('visible')?closeOverlay('quantum-overlay'):openQuantumMode();break;
+    case 'C': document.getElementById('compare-overlay').classList.contains('visible')?closeOverlay('compare-overlay'):openCompareMode();break;
+    case 'D': if(document.getElementById('duality-overlay').classList.contains('visible')){closeOverlay('duality-overlay');if(dualityState.running)toggleDuality()}else openDualityMode();break;
+    case 'ESCAPE': ['info-overlay','graph-overlay','quiz-overlay','modes-overlay','quantum-overlay','compare-overlay','duality-overlay','help-overlay'].forEach(id=>{closeOverlay(id)});if(dualityState.running)toggleDuality();break;
+  }
+});
+
+// Invalider la distribution quantique quand les paramètres changent
+['sl-a','sl-D','sl-b','wl-range'].forEach(id=>{
+  document.getElementById(id).addEventListener('input',invalidateQDist);
+});
+
+// ═══════════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════════
+updateDisplay();
+syncCalcWithState();
+drawScene();
+// Animation activée par défaut
+startAnim();
+
+// Focus immédiat → raccourcis clavier actifs sans clic préalable
+document.body.setAttribute('tabindex', '0');
+document.body.focus();
+document.getElementById('help-close').onclick = ()=>closeOverlay('help-overlay');
+
+// Sync calculatrice quand les sliders bougent
+['sl-a','sl-D','wl-range'].forEach(id=>{
+  document.getElementById(id).addEventListener('input',syncCalcWithState);
+});
+</script>
+<script>
+/* ── Plein écran au lancement ──────────────────────────────────
+   Les navigateurs bloquent le plein écran sans geste utilisateur :
+   on le déclenche donc au tout premier clic/appui de touche.
+   Touche F = basculer plein écran / fenêtré. */
+(function(){
+  function goFS(){
+    const el=document.documentElement;
+    if(!document.fullscreenElement&&el.requestFullscreen)el.requestFullscreen().catch(()=>{});
+  }
+  /* ── Le plein ecran AUTOMATIQUE ne vaut que pour le fichier ouvert SEUL ────
+     Ouverte depuis la page d'accueil, cette simulation vit dans un cadre. Le
+     declenchement au premier clic y faisait passer LE CADRE en plein ecran : le
+     bouton « Reviens au prisme » et le decompte de l'essai disparaissaient d'un
+     coup, au premier curseur qu'on touchait, et il fallait Echap pour les
+     retrouver. Le comportement garde tout son sens pour le fichier ouvert
+     directement — sur cle, en amphi — ou il n'y a rien d'autre a l'ecran : on
+     distingue donc les deux cas.
+     Si la question ne peut pas etre tranchee (origine opaque sous `file://`,
+     l'acces a `window.top` leve alors une exception), on suppose le cadre : se
+     tromper dans ce sens ne coute qu'un plein ecran non demande en moins.
+     La touche F, elle, marche dans les deux cas — c'est une demande explicite,
+     jamais une surprise. */
+  var seul = (function(){ try { return window.self === window.top; } catch(e){ return false; } })();
+  if (seul){
+    var once = function(){
+      goFS();
+      window.removeEventListener('pointerdown',once,true);
+      window.removeEventListener('keydown',once,true);
+    };
+    window.addEventListener('load',function(){ setTimeout(goFS,80); });
+    window.addEventListener('pointerdown',once,true);
+    window.addEventListener('keydown',once,true);
+  }
+  window.addEventListener('keydown',e=>{
+    if((e.key==='f'||e.key==='F')&&!(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')){
+      if(document.fullscreenElement)document.exitFullscreen();else goFS();
+    }
+  });
+})();
+</script>
+
+<!-- ══ BRIDAGE ══════════════════════════════════════════════════════════════
+     Sans `?complet=1` dans l'adresse, cette simulation s'ouvre BRIDÉE. La page
+     d'accueil ajoute ce paramètre pendant un essai gratuit. C'est la seule voie
+     possible depuis une clé USB : chaque fichier y est une origine opaque, la
+     page mère ne peut pas scripter ce document.
+
+     PRINCIPE : la version bridée est une VITRINE. On montre le phénomène en
+     entier — c'est lui qui convainc — et on n'autorise rien. Les commandes
+     restent à leur place, grisées, sens interdit au curseur, et toute tentative
+     répond ce qu'elle a de réservé.
+     Deux listes le complètent, propres à chaque simulation :
+       VERROU — les BOUTONS à neutraliser. Les boutons ne le sont pas en bloc :
+                ceux qui font naviguer doivent vivre, sinon la vitrine ne se
+                parcourt plus. Seuls les modes qui ont de la valeur sont fermés.
+       MASQUE — ce qui ne doit pas même être LU : un texte de cours se copie
+                d'un coup d'œil, il ne suffit pas de le rendre inerte.
+     Une note prend la place de ce qui est masqué : l'absence est nommée là où
+     elle se constate.
+
+     Ce n'est pas une protection — le paramètre se devine, le fichier se lit.
+     C'est une limite de courtoisie, faite pour qu'on ait envie de la lever.
+     ═══════════════════════════════════════════════════════════════════════ -->
+<script>
+(function(){
+  if (/(?:^|[?&])complet=1(?:&|$)/.test(location.search)) return;
+  var GARDE  = ["#wl-range"];
+  var VERROU = [];
+  var MASQUE = [];
+
+  var bulle = null, minuteur = 0, dernier = 0;
+  function signale(texte){
+    var t = Date.now();
+    if (t - dernier < 900) return;
+    dernier = t;
+    if (!bulle){
+      bulle = document.createElement('div');
+      bulle.id = 'messageBride';
+      bulle.style.cssText = 'position:fixed;left:50%;bottom:58px;'
+        + 'transform:translateX(-50%) translateY(8px);'
+        + 'z-index:2147483002;max-width:min(30rem,86vw);text-align:center;'
+        + 'font:400 12px/1.6 ui-monospace,monospace;letter-spacing:.05em;color:#dcdce0;'
+        + 'background:rgba(10,11,14,.95);border:1px solid #33363f;border-radius:9px;'
+        + 'padding:12px 16px;pointer-events:none;opacity:0;'
+        + 'transition:opacity .22s ease, transform .22s ease;';
+      document.body.appendChild(bulle);
+    }
+    bulle.textContent = texte;
+    void bulle.offsetWidth;
+    bulle.style.opacity = '1';
+    bulle.style.transform = 'translateX(-50%) translateY(0)';
+    clearTimeout(minuteur);
+    minuteur = setTimeout(function(){
+      bulle.style.opacity = '0';
+      bulle.style.transform = 'translateX(-50%) translateY(8px)';
+    }, 2600);
+  }
+
+  function clavier(e){
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Tab' || e.key === 'Shift') return;
+    e.stopImmediatePropagation();
+    if (e.type === 'keydown' && !e.repeat){
+      signale('Raccourcis clavier reserves a la version complete — essai gratuit sur la page d’accueil.');
+    }
+  }
+
+  function estGarde(el){
+    for (var k = 0; k < GARDE.length; k++){
+      try { if (el.matches(GARDE[k])) return true; } catch(e){}
+    }
+    return false;
+  }
+  function verrouille(el, curseur){
+    el.setAttribute('data-bride', '1');
+    if ('disabled' in el) el.disabled = true;
+    el.style.cursor = curseur;
+    el.style.opacity = '0.55';
+    el.title = 'Reserve a la version complete';
+    el.className += ' verrouBride';
+  }
+
+  function bride(){
+    /* Les commandes : visibles, grisées, inertes. */
+    var cmds = document.querySelectorAll('input, select, textarea');
+    for (var c = 0; c < cmds.length; c++){
+      var el = cmds[c];
+      if (estGarde(el) || el.getAttribute('data-bride')) continue;
+      el.setAttribute('data-bride', '1');
+      el.disabled = true;
+      el.style.cursor = 'not-allowed';
+      var b = el.closest('.control, .ctrl, .slider, .param, label') || el.parentElement || el;
+      b.className += ' verrouBride';
+      b.style.opacity = '0.55';
+      b.style.cursor = 'not-allowed';
+      b.title = 'Reserve a la version complete';
+    }
+    /* Les boutons nommément fermés. */
+    for (var v = 0; v < VERROU.length; v++){
+      try {
+        var lot = document.querySelectorAll(VERROU[v]);
+        for (var i = 0; i < lot.length; i++){
+          if (!lot[i].getAttribute('data-bride')) verrouille(lot[i], 'not-allowed');
+        }
+      } catch(e){}
+    }
+    /* Ce qui ne doit pas être lu. Une note prend la place du premier bloc
+       masqué : disparaître sans rien dire passerait pour une panne. */
+    var premier = null;
+    for (var m = 0; m < MASQUE.length; m++){
+      try {
+        var q = document.querySelectorAll(MASQUE[m]);
+        for (var n = 0; n < q.length; n++){
+          if (q[n].style.display === 'none') continue;
+          if (!premier) premier = q[n];
+          q[n].style.display = 'none';
+        }
+      } catch(e){}
+    }
+    if (premier && !document.getElementById('noteBride')){
+      var note = document.createElement('div');
+      note.id = 'noteBride';
+      note.style.cssText = 'margin:16px 0;padding:16px;border:1px solid #24262d;'
+        + 'border-radius:10px;background:rgba(255,255,255,.02);'
+        + 'font:400 12px/1.7 ui-monospace,monospace;color:#8b8f99;letter-spacing:.04em;';
+      note.innerHTML = "<strong style='display:block;letter-spacing:.2em;color:#c4c8d2;"
+        + "margin-bottom:8px;font-weight:400;'>VERSION BRIDÉE</strong>"
+        + "Le texte du cours, les modules d’analyse et les compléments "
+        + "appartiennent à la version complète.<br><br>"
+        + "Un essai gratuit de 10 minutes l’ouvre entièrement, depuis la page "
+        + "d’accueil du site.";
+      premier.parentNode.insertBefore(note, premier);
+    }
+  }
+
+  document.addEventListener('click', function(e){
+    var t = (e.target && e.target.closest) ? e.target.closest('.verrouBride') : null;
+    if (t){
+      signale('Reserve a la version complete — essai gratuit sur la page d’accueil.');
+    }
+  }, true);
+
+  function filigrane(){
+    if (document.getElementById('filigraneBride')) return;
+    var svg = "<svg xmlns='http://www.w3.org/2000/svg' width='460' height='300'>"
+      + "<text x='18' y='170' transform='rotate(-26 230 150)' "
+      + "font-family='ui-monospace,monospace' font-size='27' letter-spacing='7' "
+      + "fill='%23ffffff' fill-opacity='0.055'>VERSION BRID%C3%89E</text></svg>";
+    var d = document.createElement('div');
+    d.id = 'filigraneBride';
+    d.style.cssText = 'position:fixed;inset:0;z-index:2147483000;pointer-events:none;'
+      + 'background-image:url("data:image/svg+xml,' + svg + '");background-repeat:repeat;';
+    document.body.appendChild(d);
+  }
+  function ruban(){
+    if (document.getElementById('rubanBride')) return;
+    var d = document.createElement('div');
+    d.id = 'rubanBride';
+    d.textContent = 'VERSION BRIDEE · ESSAI GRATUIT SUR LE SITE';
+    d.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:2147483001;'
+      + 'font:400 10px/1 ui-monospace,monospace;letter-spacing:.2em;'
+      + 'color:#9aa0ab;background:rgba(6,7,9,.92);border:1px solid #2a2d34;'
+      + 'border-radius:6px;padding:8px 11px;pointer-events:none;';
+    document.body.appendChild(d);
+  }
+
+  function demarre(){
+    try { bride(); filigrane(); ruban(); } catch(e){}
+    window.addEventListener('keydown', clavier, true);
+    window.addEventListener('keypress', clavier, true);
+    window.addEventListener('keyup', clavier, true);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarre);
+  else demarre();
+  /* Certains éléments naissent après coup — chapitres, panneaux ouverts à la
+     demande : on repasse régulièrement, sans retraiter ce qui l'a déjà été. */
+  setInterval(function(){ try { bride(); } catch(e){} }, 2000);
+})();
+</script>
+<!-- ══ CADRE ET PLEIN ÉCRAN ═══════════════════════════════════════════════════
+     Deux corrections, toutes deux liées au plein écran.
+     ═══════════════════════════════════════════════════════════════════════ -->
+<script>
+(function(){
+  "use strict";
+
+  var enCadre = false;
+  try { enCadre = window.parent !== window; } catch(e){ enCadre = true; }
+
+  /* 1. DANS LE CADRE DU SITE, PAS DE PLEIN ÉCRAN.
+        La simulation le demandait au tout premier clic. L'écran entier lui
+        revenait alors — barre du site comprise — et le bouton « reviens au
+        prisme » disparaissait avec elle, sans plus aucun moyen de revenir.
+        Ouverte seule, par un double-clic sur son fichier, la simulation garde
+        exactement son comportement d'avant : le plein écran au premier clic. */
+  if (enCadre){
+    var refus = function(){
+      return Promise.reject(new Error('plein écran désactivé dans le cadre'));
+    };
+    try { Element.prototype.requestFullscreen = refus; } catch(e){}
+    try { Element.prototype.webkitRequestFullscreen = function(){}; } catch(e){}
+  }
+
+  /* 2. FILET POUR LES CANEVAS.
+        Chaque simulation redimensionne ses canevas sur l'événement `resize` :
+
+            W = cv.width = cv.offsetWidth;
+
+        Or, pendant la bascule en plein écran, la boîte de l'élément passe par
+        une hauteur nulle. Si `resize` tombe à cet instant, le canevas est fixé
+        à 0×0 — et comme aucun autre `resize` ne suit, plus rien n'est jamais
+        redessiné : le montage optique disparaît pour de bon.
+
+        On ne touche pas à leur logique de dimensionnement, on lui redonne
+        simplement l'occasion de s'exécuter une fois la mise en page stabilisée.
+        Un `resize` de plus est sans effet sur un gestionnaire correct. */
+  var reveille = function(){ window.dispatchEvent(new Event('resize')); };
+
+  var repare = function(){
+    /* deux images pour laisser la mise en page se poser, puis deux filets
+       tardifs pour les machines lentes */
+    requestAnimationFrame(function(){ requestAnimationFrame(reveille); });
+    setTimeout(reveille, 150);
+    setTimeout(reveille, 500);
+  };
+
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach(function(n){
+    document.addEventListener(n, repare);
+  });
+
+  /* Dernier recours : certaines bascules ne produisent aucun `resize`. On
+     surveille alors la boîte du document elle-même. Le garde sur la hauteur
+     évite de relancer l'observateur en boucle. */
+  if (window.ResizeObserver){
+    var derniere = 0;
+    new ResizeObserver(function(){
+      var h = document.documentElement.clientHeight;
+      if (h && h !== derniere){ derniere = h; reveille(); }
+    }).observe(document.documentElement);
+  }
+})();
+</script>
+
+</body>
+</html>

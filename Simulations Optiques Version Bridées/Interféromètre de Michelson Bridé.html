@@ -1,0 +1,3186 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Interféromètre de Michelson - Simulation par Tom Sadoven</title>
+<style>
+:root{
+  --bg:#05070e; --text:#e6edf7; --muted:#7a8aa8; --label:#9fb0cc;
+  --accent:#38c4ff; --accent2:#a855f7; --accent3:#f97316;
+  --success:#22d3a4; --danger:#ff4d6d; --warn:#fbbf24;
+  --border:#1a2438; --panel:#0a0f1e;
+  --font-mono:'Consolas','JetBrains Mono',monospace;
+  --font-ui:'Segoe UI',system-ui,sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font-ui);display:flex;height:100vh;overflow:hidden}
+
+#canvas-wrap{flex:1;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#080e20 0%,#05070e 72%);min-width:0}
+#canvas-wrap::before{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(56,196,255,.022) 1px,transparent 1px),linear-gradient(90deg,rgba(56,196,255,.022) 1px,transparent 1px);background-size:40px 40px;pointer-events:none}
+#main-canvas{display:block;width:100%;height:100%}
+
+/* ═══ RACCOURCIS ═══ */
+.shortcuts{position:absolute;top:14px;left:16px;display:flex;flex-direction:column;gap:4px;pointer-events:none;z-index:10}
+.sc{display:flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:11px;padding:3px 8px 3px 4px;border-radius:4px;background:rgba(9,12,24,.5);border:1px solid rgba(26,36,56,.7);backdrop-filter:blur(3px);opacity:.85}
+.sc kbd{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:4px;background:rgba(255,255,255,.06);border:1px solid;font-family:var(--font-mono);font-size:11px;font-weight:600;flex-shrink:0}
+.sc .lbl{font-size:10.5px;letter-spacing:.03em;white-space:nowrap}
+.sc-t kbd{color:#38c4ff;border-color:rgba(56,196,255,.45);box-shadow:0 0 6px rgba(56,196,255,.25)}   .sc-t .lbl{color:#8fd5f5}
+.sc-m kbd{color:#a855f7;border-color:rgba(168,85,247,.45);box-shadow:0 0 6px rgba(168,85,247,.25)}  .sc-m .lbl{color:#c9a7f5}
+.sc-c kbd{color:#f97316;border-color:rgba(249,115,22,.45);box-shadow:0 0 6px rgba(249,115,22,.25)}  .sc-c .lbl{color:#f7c18a}
+.sc-h kbd{color:#22d3a4;border-color:rgba(34,211,164,.45);box-shadow:0 0 6px rgba(34,211,164,.25)}  .sc-h .lbl{color:#8de6c9}
+.sc-g kbd{color:#fbbf24;border-color:rgba(251,191,36,.45);box-shadow:0 0 6px rgba(251,191,36,.25)}  .sc-g .lbl{color:#f5d98a}
+.sc-a kbd{color:#ff4d6d;border-color:rgba(255,77,109,.45);box-shadow:0 0 6px rgba(255,77,109,.25)}  .sc-a .lbl{color:#f5a8b6}
+.sc-q kbd{color:#60a5fa;border-color:rgba(96,165,250,.45);box-shadow:0 0 6px rgba(96,165,250,.25)}  .sc-q .lbl{color:#a8c8f5}
+/* 8e raccourci : la palette de la charte en compte 7, celle-ci la prolonge */
+.sc-s kbd{color:#e879f9;border-color:rgba(232,121,249,.45);box-shadow:0 0 6px rgba(232,121,249,.25)} .sc-s .lbl{color:#f0b6fb}
+
+#credit{position:absolute;bottom:14px;left:16px;font-size:11px;font-family:var(--font-mono);color:var(--muted);letter-spacing:.04em;opacity:.65;line-height:1.55;max-width:70%;pointer-events:none;z-index:9}
+#credit em{font-style:normal;color:var(--accent);opacity:.9}
+
+#regime-badge{position:absolute;top:14px;right:16px;display:flex;align-items:center;gap:8px;background:rgba(56,196,255,.1);border:1px solid rgba(56,196,255,.3);border-radius:6px;padding:5px 12px 5px 8px;z-index:10;max-width:46%}
+.rb-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:apulse 1.4s ease-in-out infinite;flex-shrink:0}
+@keyframes apulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.6)}}
+.rb-text{font-size:10px;font-weight:700;letter-spacing:.11em;text-transform:uppercase;color:var(--accent);font-family:var(--font-mono);line-height:1.3}
+
+#hud{position:absolute;bottom:18px;right:18px;background:rgba(9,12,24,.92);border:1px solid rgba(56,196,255,.25);border-radius:10px;padding:11px 15px;font-family:var(--font-mono);font-size:11px;min-width:236px;backdrop-filter:blur(4px);z-index:9}
+#hud .hud-title{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+#hud .hud-row{display:flex;justify-content:space-between;margin-bottom:4px;gap:14px}
+#hud .hud-key{color:var(--label)}
+#hud .hud-val{color:var(--accent);font-weight:600}
+#hud .hud-bar{margin-top:8px;height:5px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden}
+#hud .hud-bar span{display:block;height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));width:0%;transition:width .12s linear}
+
+/* ═══ PANNEAU ═══ */
+#panel{width:360px;flex-shrink:0;background:var(--panel);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+#panel::-webkit-scrollbar{width:8px}
+#panel::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+.panel-header{padding:18px 20px 14px;border-bottom:1px solid var(--border);background:linear-gradient(135deg,#0c1628 0%,#08101e 100%)}
+.panel-header h1{font-size:13px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}
+.panel-header p{font-size:11px;color:var(--muted);margin-top:5px;line-height:1.55}
+.year-badge{display:inline-block;margin-top:8px;font-size:9px;font-family:var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--accent2);border:1px solid rgba(168,85,247,.3);border-radius:4px;padding:2px 8px}
+
+.section{padding:15px 20px;border-bottom:1px solid var(--border)}
+.section-title{font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+.control-row{margin-bottom:15px}
+.control-row:last-child{margin-bottom:0}
+.control-label{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;gap:8px}
+.control-label span:first-child{font-size:12px;color:var(--label)}
+.control-value{font-family:var(--font-mono);font-size:12px;color:var(--accent);font-weight:600;white-space:nowrap}
+.ctrl-note{font-size:10px;color:var(--muted);margin-top:5px;line-height:1.5}
+
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:4px;background:var(--border);border-radius:2px;outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px rgba(56,196,255,.5);cursor:pointer;transition:transform .15s}
+input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.25)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--accent);border:none;cursor:pointer}
+/* Vue spectrale : remplace le curseur quand la source n'a pas UNE longueur
+   d'onde (lampe blanche : 31 raies ; sodium : doublet verrouillé). */
+#lambda-vue{display:none;width:100%;height:64px;margin-top:2px;border:1px solid var(--border);border-radius:6px;background:rgba(5,7,14,.6)}
+#lambda-vue.visible{display:block}
+#r-lambda.masque{display:none}
+
+input[type=number]{background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:5px;color:var(--text);font-family:var(--font-mono);font-size:12px;padding:6px 9px;width:110px;outline:none}
+input[type=number]:focus{border-color:var(--accent)}
+
+.seg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.seg button{padding:8px 4px;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:6px;color:var(--muted);cursor:pointer;font-family:var(--font-mono);transition:all .18s;line-height:1.35}
+.seg button:hover{background:rgba(255,255,255,.08);color:var(--text)}
+.seg button.active{background:rgba(56,196,255,.13);border-color:rgba(56,196,255,.4);color:var(--accent)}
+
+.preset-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pa-btn{padding:9px 6px;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:6px;color:var(--muted);cursor:pointer;font-family:var(--font-mono);transition:all .2s;line-height:1.4}
+.pa-btn:hover{background:rgba(255,255,255,.08);color:var(--text)}
+.pa-btn.hot{border-color:rgba(249,115,22,.4);color:var(--accent3);background:rgba(249,115,22,.07)}
+.pa-btn.hot:hover{background:rgba(249,115,22,.16)}
+.pa-btn.full{grid-column:span 2}
+
+.physics-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.phy-card{background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:6px;padding:9px 11px}
+.phy-card.full{grid-column:span 2}
+.phy-card.accent-card{border-color:rgba(56,196,255,.25);background:rgba(56,196,255,.05)}
+.phy-card .phy-label{font-size:9px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.phy-card .phy-val{font-family:var(--font-mono);font-size:13px;font-weight:600;color:var(--text);word-break:break-word}
+.phy-card .phy-val.hi{color:var(--accent)}
+.phy-card .phy-val.ok{color:var(--success)}
+.phy-card .phy-val.warn{color:var(--warn)}
+.phy-card .phy-val.bad{color:var(--danger)}
+.phy-card .phy-sub{font-size:9.5px;color:var(--muted);margin-top:3px;line-height:1.45}
+
+.vis-bar{height:6px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden;margin-top:6px}
+.vis-bar span{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--danger),var(--warn),var(--success));transition:width .15s linear}
+
+.formula-card{background:rgba(168,85,247,.05);border:1px solid rgba(168,85,247,.2);border-radius:6px;padding:10px 12px;margin-bottom:8px}
+.formula-card:last-child{margin-bottom:0}
+.formula-card .fc-label{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent2);margin-bottom:5px}
+.formula-card .fc-eq{font-family:var(--font-mono);font-size:13px;color:var(--text)}
+.formula-card p{font-size:10px;color:var(--label);margin-top:5px;line-height:1.55}
+
+.mes-box{background:rgba(34,211,164,.05);border:1px solid rgba(34,211,164,.22);border-radius:6px;padding:11px 12px;margin-top:10px}
+.mes-box .mb-line{display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:11px;margin-bottom:5px;gap:10px}
+.mes-box .mb-line:last-child{margin-bottom:0}
+.mes-box .mb-k{color:var(--label)}
+.mes-box .mb-v{color:var(--success);font-weight:600}
+.mes-box .mb-v.bad{color:var(--danger)}
+.mes-state{font-size:10px;color:var(--muted);line-height:1.55;margin-top:8px}
+
+.panel-footer{padding:12px 20px;font-size:10px;color:var(--muted);line-height:1.75}
+.panel-footer b{color:var(--label);font-weight:600}
+
+/* ═══ OVERLAYS ═══ */
+.overlay{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:28px;background:rgba(3,5,12,.92);backdrop-filter:blur(10px);opacity:0;pointer-events:none;transition:opacity .22s ease}
+.overlay.active{opacity:1;pointer-events:auto}
+.ov-card{background:linear-gradient(135deg,#0c1628 0%,#08101e 100%);border:1px solid var(--border);border-radius:12px;max-width:900px;width:100%;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.55)}
+.ov-card.wide{max-width:1060px}
+.ov-header{padding:18px 24px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-shrink:0;gap:14px}
+.ov-title{font-size:13.5px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}
+.ov-close{background:transparent;border:1px solid var(--border);color:var(--muted);width:28px;height:28px;border-radius:6px;cursor:pointer;font-family:var(--font-mono);font-size:14px;flex-shrink:0}
+.ov-close:hover{color:var(--accent);border-color:var(--accent)}
+.ov-body{padding:22px 28px;overflow-y:auto;font-size:13px;line-height:1.68;color:var(--text);scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.ov-body::-webkit-scrollbar{width:8px}
+.ov-body::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+.ov-body h3{font-family:var(--font-ui);font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--accent2);margin:20px 0 8px}
+.ov-body h3:first-child{margin-top:0}
+.ov-body p{margin-bottom:10px}
+.ov-body .eq{background:rgba(56,196,255,.06);border-left:2px solid var(--accent);padding:10px 14px;margin:10px 0;font-family:var(--font-mono);font-size:13px;color:var(--accent);overflow-x:auto;white-space:pre-wrap}
+.ov-body .eq.alt{background:rgba(168,85,247,.06);border-left-color:var(--accent2);color:#d3b4fb}
+.ov-body em{color:var(--accent3);font-style:normal;font-weight:600}
+.ov-body strong{color:var(--text);font-weight:600}
+.ov-body ul,.ov-body ol{margin:8px 0 12px 20px}
+.ov-body li{margin-bottom:6px}
+.ov-body .note{font-size:11.5px;color:var(--label);border:1px dashed var(--border);border-radius:6px;padding:10px 13px;margin:12px 0;line-height:1.6}
+.ov-body .warnbox{font-size:11.5px;color:#f7d9a8;border:1px solid rgba(251,191,36,.35);background:rgba(251,191,36,.07);border-radius:6px;padding:10px 13px;margin:12px 0;line-height:1.6}
+.cmp-table{width:100%;border-collapse:collapse;font-size:12px;margin:12px 0}
+.cmp-table th,.cmp-table td{padding:8px 11px;text-align:left;border-bottom:1px solid var(--border)}
+.cmp-table th{font-family:var(--font-mono);font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:600;background:rgba(56,196,255,.04)}
+.cmp-table td:first-child{color:var(--label);font-weight:500}
+.cmp-table td.hi{color:var(--accent);font-family:var(--font-mono)}
+.cmp-table td.hi2{color:var(--accent2);font-family:var(--font-mono)}
+.table-scroll{overflow-x:auto}
+
+.kbd-list{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px}
+.kbd-list .kr{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px dashed var(--border)}
+.kbd-list .kr kbd{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:22px;padding:0 7px;border:1px solid var(--border);border-radius:4px;background:rgba(255,255,255,.06);font-family:var(--font-mono);font-size:11px;color:var(--accent);flex-shrink:0}
+.kbd-list .kr span{font-size:12px;color:var(--label)}
+
+/* ═══ QUIZ ═══ */
+.qz-q{background:rgba(56,196,255,.04);border:1px solid var(--border);border-radius:8px;padding:15px 17px;margin-bottom:12px}
+.qz-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:7px}
+.qz-num{font-family:var(--font-mono);font-size:10px;color:var(--accent2);letter-spacing:.1em}
+.qz-tag{font-family:var(--font-mono);font-size:9px;letter-spacing:.09em;text-transform:uppercase;padding:2px 7px;border-radius:4px;border:1px solid var(--border);color:var(--muted)}
+.qz-tag.qcm{color:var(--accent);border-color:rgba(56,196,255,.35)}
+.qz-tag.vf{color:var(--warn);border-color:rgba(251,191,36,.35)}
+.qz-tag.calc{color:var(--accent3);border-color:rgba(249,115,22,.35)}
+.qz-text{font-size:13px;color:var(--text);margin-bottom:10px;line-height:1.6}
+.qz-hint{font-family:var(--font-mono);font-size:11px;color:var(--accent);background:rgba(56,196,255,.06);border-left:2px solid var(--accent);padding:7px 11px;margin-bottom:10px}
+.qz-opt{display:block;width:100%;text-align:left;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:6px;padding:9px 13px;margin-bottom:6px;color:var(--label);font-family:var(--font-ui);font-size:12px;cursor:pointer;transition:all .15s}
+.qz-opt:hover{background:rgba(56,196,255,.08);color:var(--text);border-color:rgba(56,196,255,.3)}
+.qz-opt.correct{background:rgba(34,211,164,.12);color:var(--success);border-color:var(--success)}
+.qz-opt.wrong{background:rgba(255,77,109,.1);color:var(--danger);border-color:var(--danger)}
+.qz-opt[disabled]{cursor:default}
+.qz-calc{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.qz-calc .unit{font-family:var(--font-mono);font-size:12px;color:var(--label)}
+.qz-calc button{padding:7px 15px;font-size:11px;font-family:var(--font-mono);letter-spacing:.06em;text-transform:uppercase;background:rgba(56,196,255,.1);border:1px solid rgba(56,196,255,.35);border-radius:5px;color:var(--accent);cursor:pointer}
+.qz-calc button:hover{background:rgba(56,196,255,.22)}
+.qz-feedback{font-size:11.5px;margin-top:9px;color:var(--label);line-height:1.6}
+.qz-feedback.ok{color:var(--success)}
+.qz-feedback.ko{color:var(--danger)}
+.qz-score{text-align:center;padding:14px;background:rgba(168,85,247,.08);border:1px solid rgba(168,85,247,.3);border-radius:8px;font-family:var(--font-mono);color:var(--accent2);margin-top:6px;font-size:13px}
+.qz-actions{display:flex;justify-content:center;margin-top:12px}
+.qz-actions button{padding:8px 18px;font-size:11px;font-family:var(--font-mono);letter-spacing:.06em;text-transform:uppercase;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:5px;color:var(--label);cursor:pointer}
+.qz-actions button:hover{background:rgba(56,196,255,.1);color:var(--accent);border-color:var(--accent)}
+
+/* ═══ MODES H et G ═══ */
+.mode-grid{display:grid;grid-template-columns:1fr 300px;gap:16px;margin-bottom:14px}
+.mode-canvas-box{background:#020610;border:1px solid var(--border);border-radius:8px;overflow:hidden;position:relative;height:330px}
+.mode-canvas-box canvas{display:block;width:100%;height:100%}
+.mode-side{display:flex;flex-direction:column;gap:9px}
+.ms-stat{background:rgba(56,196,255,.04);border:1px solid var(--border);border-radius:6px;padding:9px 11px}
+.ms-stat .lbl{font-size:9px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+.ms-stat .val{font-family:var(--font-mono);font-size:13px;color:var(--text)}
+.ms-stat .val.hi{color:var(--accent)}
+.ms-stat .val.ok{color:var(--success)}
+.ms-stat .val.warn{color:var(--warn)}
+.ms-stat .val.bad{color:var(--danger)}
+.ms-ctrl{margin-top:2px}
+.ms-ctrl .control-label span:first-child{font-size:11px}
+.mode-buttons{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.mode-buttons button{padding:7px 14px;font-size:11px;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:5px;color:var(--label);cursor:pointer;font-family:var(--font-mono);letter-spacing:.05em;text-transform:uppercase}
+.mode-buttons button:hover{background:rgba(56,196,255,.1);color:var(--accent);border-color:var(--accent)}
+.mode-buttons button.active{background:rgba(56,196,255,.2);color:var(--accent);border-color:var(--accent)}
+.exag{position:absolute;left:10px;bottom:8px;display:inline-block;width:auto;font-family:var(--font-mono);font-size:9.5px;letter-spacing:.05em;color:var(--warn);background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.3);border-radius:4px;padding:3px 8px;pointer-events:none;max-width:calc(100% - 20px)}
+
+/* ═══ RESPONSIVE ═══ */
+@media (max-width:1180px){
+  #panel{width:320px}
+  .mode-grid{grid-template-columns:1fr 260px}
+}
+/* En dessous de cette largeur, la colonne de raccourcis mangerait le schéma :
+   elle se replie en rangee. La hauteur réelle du bloc est mesurée par le
+   script, qui reserve la place correspondante. */
+@media (max-width:1140px){
+  .shortcuts{flex-direction:row;flex-wrap:wrap;gap:4px;max-width:calc(100% - 32px)}
+}
+@media (max-width:700px){
+  .sc .lbl{display:none}
+  .sc{padding:3px 5px}
+}
+@media (max-width:980px){
+  body{flex-direction:column;overflow-y:auto}
+  #canvas-wrap{flex:none;height:56vh;min-height:340px;width:100%}
+  #panel{width:100%;border-left:none;border-top:1px solid var(--border);overflow-y:visible}
+  #hud{display:none}
+  .mode-grid{grid-template-columns:1fr}
+  .mode-canvas-box{height:260px}
+  .kbd-list{grid-template-columns:1fr}
+}
+@media (max-width:620px){
+  .overlay{padding:12px}
+  .ov-body{padding:16px 16px}
+  .ov-header{padding:14px 16px}
+  .shortcuts{gap:3px}
+  .sc{padding:3px 4px}
+  #regime-badge{position:absolute;top:auto;bottom:44px;right:10px;left:10px;max-width:none}
+  #credit{font-size:9.5px;max-width:calc(100% - 32px)}
+  .physics-grid{grid-template-columns:1fr}
+  .seg{grid-template-columns:1fr}
+  .preset-grid{grid-template-columns:1fr}
+  .pa-btn.full{grid-column:span 1}
+}
+</style>
+</head>
+<body>
+<div id="canvas-wrap">
+  <canvas id="main-canvas"></canvas>
+
+  <div class="shortcuts">
+    <div class="sc sc-t"><kbd>T</kbd><span class="lbl">Théorie</span></div>
+    <div class="sc sc-m"><kbd>M</kbd><span class="lbl">Mathématique</span></div>
+    <div class="sc sc-c"><kbd>C</kbd><span class="lbl">Cohérence</span></div>
+    <div class="sc sc-h"><kbd>H</kbd><span class="lbl">Michelson-Morley 1887</span></div>
+    <div class="sc sc-g"><kbd>G</kbd><span class="lbl">LIGO</span></div>
+    <div class="sc sc-a"><kbd>A</kbd><span class="lbl">Applications</span></div>
+    <div class="sc sc-s"><kbd>S</kbd><span class="lbl">Spectroscopie</span></div>
+    <div class="sc sc-q"><kbd>Q</kbd><span class="lbl">Quiz</span></div>
+  </div>
+
+  <div id="regime-badge"><span class="rb-dot"></span><span class="rb-text" id="regime-text">Anneaux d'égale inclinaison</span></div>
+
+  <div id="hud">
+    <div class="hud-title">Lecture instantanée</div>
+    <div class="hud-row"><span class="hud-key">delta (centre)</span><span class="hud-val" id="hud-delta">1898 nm</span></div>
+    <div class="hud-row"><span class="hud-key">ordre p0</span><span class="hud-val" id="hud-ordre">4,74</span></div>
+    <div class="hud-row"><span class="hud-key">anneaux</span><span class="hud-val" id="hud-anneaux">4</span></div>
+    <div class="hud-row"><span class="hud-key">visibilité</span><span class="hud-val" id="hud-vis">100 %</span></div>
+    <div class="hud-bar"><span id="hud-visbar"></span></div>
+  </div>
+
+  <div id="credit"><em>Interféromètre de Michelson</em> · simulation interactive par Tom Sadoven</div>
+</div>
+
+<div id="panel">
+  <div class="panel-header">
+    <h1>Interféromètre de Michelson</h1>
+    <p>Le phénomène d'interférence transforme en appareil de mesure. Sagnac est un Michelson dont la différence de marche vient de la rotation.</p>
+    <span class="year-badge">1881 &middot; 1887 &middot; 2015</span>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Source lumineuse</div>
+    <div class="seg" id="seg-source">
+      <button data-src="laser" class="active">Laser<br><span id="lbl-laser">440 nm</span></button>
+      <button data-src="blanche">Lampe<br>blanche</button>
+      <button data-src="sodium">Doublet<br>sodium</button>
+    </div>
+    <div class="control-row" style="margin-top:14px">
+      <div class="control-label"><span>Longueur d'onde &lambda;</span><span class="control-value" id="v-lambda">435,8 nm</span></div>
+      <input type="range" id="r-lambda" min="400" max="700" step="0.1" value="435.8">
+      <canvas id="lambda-vue"></canvas>
+      <div class="ctrl-note" id="n-lambda">Réglable pour la source monochromatique.</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Réglage des miroirs</div>
+    <div class="control-row">
+      <div class="control-label"><span>Translation du miroir M1</span><span class="control-value" id="v-e">1,50 &micro;m</span></div>
+      <input type="range" id="r-e" min="-5000" max="5000" step="10" value="1500">
+      <div class="ctrl-note">e = d1 &minus; d2, pas de 10 nm. Flèches gauche/droite pour un pas fin.</div>
+    </div>
+    <div class="control-row">
+      <div class="control-label"><span>Inclinaison de M2 (coin d'air)</span><span class="control-value" id="v-alpha">0,00 mrad</span></div>
+      <input type="range" id="r-alpha" min="0" max="2000" step="1" value="0">
+      <div class="ctrl-note" id="n-alpha">&alpha; = 0 : miroirs parallèles, anneaux d'égale inclinaison.</div>
+    </div>
+    <div class="control-row">
+      <div class="control-label"><span>Balayage automatique</span><span class="control-value" id="v-sweep">arrêt</span></div>
+      <input type="range" id="r-sweep" min="0" max="20" step="1" value="0">
+      <div class="ctrl-note">Barre d'espace pour lancer ou arrêter le balayage.</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Options du montage</div>
+    <div class="preset-grid">
+      <button class="pa-btn active" id="btn-comp">Compensatrice : en place</button>
+      <button class="pa-btn" id="btn-export">Exporter l'image</button>
+    </div>
+    <div class="ctrl-note" id="n-comp">La lame compensatrice egalise les epaisseurs de verre traversees par les deux bras. Retirez-la pour voir ce qu'elle corrige.</div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Configurations</div>
+    <div class="preset-grid">
+      <button class="pa-btn" data-preset="anneaux">Anneaux laser</button>
+      <button class="pa-btn" data-preset="contact">Contact optique</button>
+      <button class="pa-btn" data-preset="coin">Coin d'air</button>
+      <button class="pa-btn" data-preset="sodium">Doublet Na</button>
+      <button class="pa-btn hot full" data-preset="blanche">Lumière blanche &rarr; gerbe colorée</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Lecture permanente</div>
+    <div class="physics-grid">
+      <div class="phy-card accent-card">
+        <div class="phy-label">delta au centre</div>
+        <div class="phy-val hi" id="p-delta">1898 nm</div>
+        <div class="phy-sub" id="p-delta-lam">= 3,00 &lambda;</div>
+      </div>
+      <div class="phy-card">
+        <div class="phy-label">Ordre p0 = 2e/&lambda;</div>
+        <div class="phy-val" id="p-ordre">4,74</div>
+        <div class="phy-sub">au centre du champ</div>
+      </div>
+      <div class="phy-card">
+        <div class="phy-label" id="p-count-label">Anneaux visibles</div>
+        <div class="phy-val" id="p-count">4</div>
+        <div class="phy-sub" id="p-count-sub">champ de &plusmn;88&deg;</div>
+      </div>
+      <div class="phy-card">
+        <div class="phy-label">Interfrange coin d'air</div>
+        <div class="phy-val" id="p-interfrange">&mdash;</div>
+        <div class="phy-sub">i = &lambda;/(2&alpha;)</div>
+      </div>
+      <div class="phy-card full">
+        <div class="phy-label">Contraste (visibilité)</div>
+        <div class="phy-val" id="p-vis">100,0 %</div>
+        <div class="vis-bar"><span id="p-visbar"></span></div>
+        <div class="phy-sub" id="p-vis-sub">V = (Imax &minus; Imin)/(Imax + Imin)</div>
+      </div>
+      <div class="phy-card full">
+        <div class="phy-label">Longueur de cohérence</div>
+        <div class="phy-val" id="p-lc">20,0 cm</div>
+        <div class="phy-sub" id="p-lc-sub">Lc = &lambda;&sup2;/&Delta;&lambda; avec &Delta;&lambda; = 0,002 nm</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Mode mesure de &lambda;</div>
+    <div class="preset-grid">
+      <button class="pa-btn" id="btn-mesure">Activer le comptage</button>
+      <button class="pa-btn" id="btn-mesure-reset">Remettre à zéro</button>
+    </div>
+    <div class="mes-box">
+      <div class="mb-line"><span class="mb-k">Anneaux avalés N</span><span class="mb-v" id="m-n">0</span></div>
+      <div class="mb-line"><span class="mb-k">Déplacement &Delta;e</span><span class="mb-v" id="m-de">0 nm</span></div>
+      <div class="mb-line"><span class="mb-k">&lambda; mesurée = 2&Delta;e/N</span><span class="mb-v" id="m-lam">&mdash;</span></div>
+      <div class="mb-line"><span class="mb-k">&lambda; vraie</span><span class="mb-v" id="m-lamvrai">440,0 nm</span></div>
+      <div class="mb-line"><span class="mb-k">Écart</span><span class="mb-v" id="m-err">&mdash;</span></div>
+      <div class="mes-state" id="m-state">Comptage inactif. Activez, puis déplacez M1 : le chronomètre part au premier anneau avalé.</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Formules actives</div>
+    <div class="formula-card">
+      <div class="fc-label">Différence de marche</div>
+      <div class="fc-eq">&delta; = 2 e cos &theta;</div>
+      <p>Le facteur 2 vient de l'aller-retour dans chaque bras.</p>
+    </div>
+    <div class="formula-card">
+      <div class="fc-label">Intensite recombinée</div>
+      <div class="fc-eq">I(&delta;) = 2 I0 cos&sup2;(&pi;&delta;/&lambda; + &pi;/2)</div>
+      <p>Le terme &pi;/2 est le déphasage achromatique de la réflexion sur la séparatrice : la frange centrale est sombre.</p>
+    </div>
+    <div class="formula-card">
+      <div class="fc-label">Coin d'air</div>
+      <div class="fc-eq">&delta;(x) = 2&alpha;x&nbsp;&nbsp;&nbsp;i = &lambda;/(2&alpha;)</div>
+      <p>Franges rectilignes d'égale épaisseur, localisées sur le miroir.</p>
+    </div>
+  </div>
+
+  <div class="panel-footer">
+    <b>Clavier</b> &mdash; T théorie, M mathématique, C cohérence, H Michelson-Morley, G LIGO, A applications, Q quiz, ? aide, F plein écran, Echap fermer.<br>
+    <b>Flèches</b> &mdash; déplacent M1 de 10 nm (50 nm avec Maj). <b>Espace</b> &mdash; balayage.
+  </div>
+</div>
+<!-- ═══ THÉORIE ═══ -->
+<div class="overlay" id="ov-theorie">
+ <div class="ov-card">
+  <div class="ov-header"><span class="ov-title">Théorie &mdash; principe de l'interféromètre</span><button class="ov-close" data-close="ov-theorie">&#10005;</button></div>
+  <div class="ov-body">
+   <h3>Diviser l'amplitude, puis recombiner</h3>
+   <p>Chez Young, on divise le <em>front d'onde</em> : deux fentes prélèvent deux morceaux de la même onde. Chez Michelson, on divise l'<em>amplitude</em> : une lame semi-réfléchissante inclinée à 45&deg; envoie la moitié de la lumière vers un bras, l'autre moitié vers le second bras. Les deux ondes parcourent des chemins indépendants, se réfléchissent sur un miroir chacune, reviennent sur la séparatrice et se recombinent.</p>
+   <p>Tout l'intérêt est la : les deux bras sont <strong>séparés dans l'espace</strong>. On peut allonger l'un sans toucher l'autre. L'interféromètre devient un comparateur de longueurs dont l'unité est la longueur d'onde.</p>
+
+   <h3>La lame compensatrice</h3>
+   <p>Le faisceau réfléchi vers M2 ne traverse la lame séparatrice qu'une fois ; celui qui va vers M1 la traverse trois fois. Sans correction, le verre introduirait une différence de marche énorme et fortement dépendante de &lambda;. On place donc sur le bras de M1 une lame de verre identique, non traitée, la <strong>compensatrice</strong>, pour égaliser les épaisseurs de verre traversées. Sans elle, pas de franges en lumière blanche.</p>
+
+   <h3>Différence de marche</h3>
+   <p>Vu depuis la sortie, l'appareil est optiquement équivalent à une <strong>lame d'air</strong> comprise entre M1 et l'image M2' de M2 dans la séparatrice. Si e = d1 &minus; d2 est l'écart des bras, l'épaisseur de cette lame vaut e et la différence de marche pour un rayon incident sous l'angle &theta; est</p>
+   <div class="eq">&delta; = 2 e cos &theta;</div>
+   <p>Le facteur 2 vient de l'aller-retour. Déplacer M1 de &lambda;/2 change &delta; de &lambda; : on passe d'une frange à la suivante. <strong>Un miroir qui bouge d'un quart de micron fait défiler une frange entière</strong> &mdash; voilà la sensibilité de l'instrument.</p>
+
+   <h3>Deux figures, deux réglages</h3>
+   <p><em>Miroirs parallèles</em> (&alpha; = 0) et source étendue : chaque angle d'incidence &theta; donne sa propre différence de marche. Tous les rayons de même inclinaison forment un cercle : ce sont les <strong>anneaux d'égale inclinaison</strong>, localisés à l'infini. L'ordre au centre vaut p0 = 2e/&lambda;.</p>
+   <p><em>Miroirs non parallèles</em> (&alpha; &ne; 0) et incidence quasi normale : l'épaisseur de la lame d'air varie linéairement, e(x) = &alpha;x. On obtient des <strong>franges rectilignes d'égale épaisseur</strong>, localisées sur le miroir, d'interfrange i = &lambda;/(2&alpha;). C'est le <strong>coin d'air</strong>.</p>
+
+   <h3>Anneaux avalés</h3>
+   <p>Quand on rapproche M1 du contact optique, e diminue. L'ordre au centre p0 = 2e/&lambda; diminue lui aussi, et chaque fois que e perd &lambda;/2, l'anneau central se contracte jusqu'à disparaître : il est <strong>avalé par le centre</strong>. Compter les anneaux avalés pendant un déplacement connu, c'est mesurer &lambda;. C'est exactement ce que fait le mode mesure de cette simulation.</p>
+
+   <h3>Frange centrale sombre</h3>
+   <p>La voie observée ici est la <strong>voie de réflexion</strong> : l'un des deux faisceaux subit une réflexion supplémentaire sur la face traitée de la séparatrice, ce qui ajoute un déphasage de &pi;, achromatique (c'est une phase, pas un chemin optique). A &delta; = 0 les deux ondes sont donc en opposition : le champ est <strong>noir</strong>, pour toutes les longueurs d'onde à la fois. En lumière blanche, la frange achromatique du contact optique est une frange noire.</p>
+  </div>
+ </div>
+</div>
+
+<!-- ═══ MATHÉMATIQUE ═══ -->
+<div class="overlay" id="ov-math">
+ <div class="ov-card">
+  <div class="ov-header"><span class="ov-title">Mathématique &mdash; établissement des formules</span><button class="ov-close" data-close="ov-math">&#10005;</button></div>
+  <div class="ov-body">
+   <h3>1. La lame d'air équivalente</h3>
+   <p>Soient d1 et d2 les distances séparatrice-miroir des deux bras. Dans l'espace image, M2 se projette en M2' parallèle à M1 (si &alpha; = 0), à la distance e = d1 &minus; d2. Un rayon incident sous l'angle &theta; se réfléchit sur les deux faces de cette lame d'air d'indice n = 1.</p>
+   <p>Le chemin supplémentaire du rayon réfléchi sur la face du fond vaut, par le calcul classique de la lame à faces parallèles :</p>
+   <div class="eq">&delta; = 2 n e cos &theta;  =  2 e cos &theta;   (air, n = 1)</div>
+   <p>Detail : le trajet en plus dans la lame vaut 2e/cos&theta;, dont il faut retrancher la projection 2e tan&theta; sin&theta; du décalage lateral sur le front d'onde ; il reste 2e(1/cos&theta; &minus; sin&sup2;&theta;/cos&theta;) = 2e cos&theta;.</p>
+
+   <h3>2. Intensite recombinée</h3>
+   <p>Deux ondes de même amplitude a, déphasées de &phi; = 2&pi;&delta;/&lambda; :</p>
+   <div class="eq">I = |à e^(i0) + à e^(i&phi;)|&sup2; = 2a&sup2;(1 + cos &phi;) = 4a&sup2; cos&sup2;(&phi;/2)</div>
+   <p>soit, en posant I0 = a&sup2; et 2I0 = 2a&sup2; l'intensité moyenne :</p>
+   <div class="eq">I(&delta;) = 2 I0 cos&sup2;(&pi;&delta;/&lambda;)</div>
+   <p>Sur la voie de réflexion, la réflexion interne supplémentaire ajoute une phase &pi; indépendante de &lambda;. L'argument est décale de &pi;/2 :</p>
+   <div class="eq alt">I(&delta;) = 2 I0 cos&sup2;(&pi;&delta;/&lambda; + &pi;/2) = 2 I0 sin&sup2;(&pi;&delta;/&lambda;)</div>
+   <p>C'est cette expression qui est calculée pixel par pixel dans la simulation. Elle donne bien I(0) = 0 : frange centrale noire, quelle que soit &lambda;.</p>
+
+   <h3>3. Rayon des anneaux</h3>
+   <p>Un anneau brillant ou sombre correspond à un ordre entier. En comptant les anneaux depuis le centre, le k-ième anneau vérifie &delta;(0) &minus; &delta;(&theta;) = k&lambda;, soit :</p>
+   <div class="eq">2e(1 &minus; cos &theta;k) = k&lambda;   &rArr;   &theta;k = arccos(1 &minus; k&lambda;/2e)</div>
+   <p>Aux petits angles, 1 &minus; cos&theta; &asymp; &theta;&sup2;/2, d'où la forme classique :</p>
+   <div class="eq">&theta;k = &radic;(k&lambda;/e)      rk = f &theta;k</div>
+   <p>f est la distance d'observation (ou la focale de la lentille de projection). Le rendu de cette simulation utilise la relation <strong>exacte</strong> &delta; = 2e cos&theta;, avec la projection équidistante r = f&theta; : les anneaux se resserrent vers le bord du champ, comme dans la réalité, alors que la forme &radic;(k&lambda;/e) les espacerait uniformément.</p>
+   <div class="note">Verification numérique : e = 1,50 &micro;m et &lambda; = 632,8 nm donnent p0 = 2e/&lambda; = 4,74. Le premier anneau est à &theta;1 = arccos(1 &minus; 1/4,74) = 37,3&deg;. Avec une telle valeur de e, les anneaux occupent tout le champ : c'est pour cela que le champ affiche s'étend jusqu'à 88&deg;.</div>
+
+   <h3>4. Nombre d'anneaux et anneaux avalés</h3>
+   <p>Le nombre d'anneaux contenus dans un champ de demi-angle &theta;max vaut :</p>
+   <div class="eq">N = partie entière de [ 2e(1 &minus; cos &theta;max) / &lambda; ]</div>
+   <p>N est proportionnel à e : diminuer e de &lambda;/2 retranche exactement une unité à 2e/&lambda;, donc <strong>un anneau exactement</strong> disparaît au centre. Sur un déplacement &Delta;e, le nombre d'anneaux avalés est :</p>
+   <div class="eq alt">N = 2&Delta;e/&lambda;   &rArr;   &lambda; = 2&Delta;e/N</div>
+   <p>C'est la mesure absolue d'une longueur d'onde à partir d'un déplacement mécanique. Michelson en à fait, en 1892, l'étalonnage du mètre en longueurs d'onde du cadmium rouge : 1 m = 1 553 163,5 &lambda;.</p>
+
+   <h3>5. Coin d'air</h3>
+   <p>Si M2 est incline de &alpha;, l'épaisseur de la lame d'air varie : e(x) = e0 + &alpha;x. A incidence quasi normale (cos&theta; &asymp; 1) :</p>
+   <div class="eq">&delta;(x) = 2(e0 + &alpha;x)</div>
+   <p>Deux franges consécutives sont séparées par &Delta;&delta; = &lambda;, donc 2&alpha; i = &lambda; :</p>
+   <div class="eq alt">i = &lambda;/(2&alpha;)</div>
+   <div class="note">Application numérique : &alpha; = 1 mrad et &lambda; = 632,8 nm donnent i = 632,8&middot;10&#8315;&#8313; / (2&middot;10&#8315;&sup3;) = 3,164&middot;10&#8315;&#8308; m = <strong>0,316 mm</strong>. Les franges sont donc à peine visibles à l'oeil nu : on les observe avec un objectif.</div>
+  </div>
+ </div>
+</div>
+
+<!-- ═══ COHÉRENCE ═══ -->
+<div class="overlay" id="ov-coherence">
+ <div class="ov-card wide">
+  <div class="ov-header"><span class="ov-title">Cohérence &mdash; pourquoi la lumière blanche ne donne que quelques franges</span><button class="ov-close" data-close="ov-coherence">&#10005;</button></div>
+  <div class="ov-body">
+   <h3>Une source n'est jamais monochromatique</h3>
+   <p>Une source réelle émet un paquet de longueurs d'onde de largeur &Delta;&lambda; autour de &lambda;. Chaque composante produit son propre système de franges, de période &lambda; en différence de marche. A &delta; = 0 tous ces systèmes coincident. Plus &delta; augmente, plus ils se décalent les uns des autres, jusqu'à se brouiller complètement.</p>
+   <p>Cette simulation ne triche pas : elle ne plaque aucune enveloppe empirique. Elle fait la <strong>somme spectrale</strong> sur 31 longueurs d'onde de 380 à 740 nm, pondérées par une gaussienne centrée sur 550 nm de largeur à mi-hauteur 275 nm, chacune contribuant sin&sup2;(&pi;&delta;/&lambda;) puis convertie en RVB. La perte de contraste apparaît toute seule, comme dans l'expérience.</p>
+   <div class="note">Pourquoi 31 raies et non 8 ou 12 : un spectre échantillonné trop grossièrement se comporte comme un peigne, et le contraste <em>réapparaît</em> artificiellement aux grandes différences de marche &mdash; un repliement de spectre, pas de la physique. Avec 13 raies uniformes, le contraste remonte à 30 % vers &delta; = 10 &micro;m. Avec 31 raies pondérées, il reste sous 3,5 % au-delà de 3 &micro;m sur toute la course du miroir.</div>
+
+   <h3>Longueur de cohérence</h3>
+   <p>Les franges disparaissent quand le système de &lambda; et celui de &lambda; + &Delta;&lambda; sont décalés d'une frange entière, soit &delta;/&lambda; &minus; &delta;/(&lambda;+&Delta;&lambda;) = 1 :</p>
+   <div class="eq">Lc = &lambda;&sup2; / &Delta;&lambda;</div>
+   <div class="table-scroll">
+   <table class="cmp-table">
+    <tr><th>Source</th><th>&lambda;</th><th>&Delta;&lambda;</th><th>Lc</th><th>Franges observables</th></tr>
+    <tr><td>Lampe blanche</td><td class="hi">550 nm</td><td class="hi">275 nm</td><td class="hi">&asymp; 1,1 &micro;m</td><td>quelques franges colorées</td></tr>
+    <tr><td>Doublet du sodium</td><td class="hi">589,3 nm</td><td class="hi">0,6 nm</td><td class="hi">&asymp; 0,58 mm</td><td>&asymp; 1000, avec brouillages periodiques</td></tr>
+    <tr><td>Laser He-Ne</td><td class="hi">632,8 nm</td><td class="hi">0,002 nm</td><td class="hi">&asymp; 20 cm</td><td>plusieurs centaines de milliers</td></tr>
+    <tr><td>Laser stabilise</td><td class="hi">1064 nm</td><td class="hi">&lt; 10&#8315;&#8309; nm</td><td class="hi">&gt; 100 km</td><td>LIGO travaille avec cela</td></tr>
+   </table>
+   </div>
+
+   <h3>Visibilité mesurée</h3>
+   <p>La courbe ci-dessous est calculée, pas dessinée : c'est le module du degré de cohérence</p>
+   <div class="eq alt">V(&delta;) = | &Sigma; w(&lambda;) exp(2i&pi;&delta;/&lambda;) | / &Sigma; w(&lambda;)</div>
+   <div class="mode-canvas-box" style="height:250px"><canvas id="coh-canvas"></canvas></div>
+   <div class="mode-buttons" id="coh-buttons">
+     <button data-coh="blanche" class="active">Lampe blanche &mdash; 0 à 5 &micro;m</button>
+     <button data-coh="sodium">Doublet Na &mdash; 0 à 2 mm</button>
+     <button data-coh="laser">Laser He-Ne &mdash; 0 à 40 cm</button>
+   </div>
+   <div class="note" id="coh-note">Lampe blanche : le contraste dépasse 50 % tant que |&delta;| &lt; 0,5 &micro;m, et devient négligeable au-delà de 3 &micro;m. C'est pour cela qu'on ne voit qu'une poignée de franges colorées, dans une fenêtre de moins de 2 &micro;m de part et d'autre du contact optique.</div>
+
+   <h3>Le doublet du sodium</h3>
+   <p>Les deux raies 589,0 et 589,6 nm produisent deux systèmes de franges qui se recouvrent alternativement en phase et en opposition. Le contraste s'annule périodiquement, tous les &Delta;&delta; = &lambda;&sup2;/(2&Delta;&lambda;) &asymp; 0,29 mm. Michelson a utilisé ce battement pour mesurer l'écart du doublet <strong>avant</strong> que les spectromètres n'en soient capables : c'est l'acte de naissance de la spectroscopie interférentielle.</p>
+
+   <h3>La leçon</h3>
+   <p>La cohérence temporelle fixe la <strong>profondeur</strong> de mesure de l'interféromètre, pas sa précision. Une lampe blanche donne une position de contact optique absolue, sans ambiguïté d'ordre, mais sur 1 &micro;m seulement. Un laser donne des franges sur des dizaines de centimètres, mais toutes identiques : impossible de savoir laquelle on regarde. Les interféromètres modernes combinent les deux.</p>
+  </div>
+ </div>
+</div>
+
+<!-- ═══ APPLICATIONS ═══ -->
+<div class="overlay" id="ov-applications">
+ <div class="ov-card wide">
+  <div class="ov-header"><span class="ov-title">Applications &mdash; et le lien avec Sagnac</span><button class="ov-close" data-close="ov-applications">&#10005;</button></div>
+  <div class="ov-body">
+   <h3>Sagnac est un Michelson dont la différence de marche vient de la rotation</h3>
+   <p>C'est la phrase à retenir. Dans les deux appareils, la chaîne est identique : une source, une division de l'amplitude, deux trajets, une recombinaison, une figure d'interférence dont on lit la différence de marche. <strong>Seule l'origine de &delta; change.</strong></p>
+   <div class="table-scroll">
+   <table class="cmp-table">
+    <tr><th></th><th>Michelson</th><th>Sagnac</th></tr>
+    <tr><td>Géométrie</td><td class="hi">deux bras perpendiculaires</td><td class="hi2">un circuit ferme parcouru dans les deux sens</td></tr>
+    <tr><td>Origine de &delta;</td><td class="hi">un miroir qu'on déplace</td><td class="hi2">la rotation de l'appareil</td></tr>
+    <tr><td>Formule</td><td class="hi">&delta; = 2e cos&theta;</td><td class="hi2">&delta; = 4A&Omega;/c</td></tr>
+    <tr><td>Grandeur mesurée</td><td class="hi">une longueur</td><td class="hi2">une vitesse angulaire</td></tr>
+    <tr><td>Sensibilite</td><td class="hi">&lambda;/2 par frange</td><td class="hi2">&lambda;c/4A par frange</td></tr>
+    <tr><td>Recombinaison</td><td class="hi">séparatrice à 45&deg;</td><td class="hi2">séparatrice à 45&deg;</td></tr>
+    <tr><td>Lecture</td><td class="hi">I = 2I0 cos&sup2;(&pi;&delta;/&lambda;)</td><td class="hi2">I = 2I0 cos&sup2;(&pi;&delta;/&lambda;)</td></tr>
+   </table>
+   </div>
+   <p>La demonstration se fait d'elle-meme : reglez une difference de marche, et regardez les deux appareils produire <strong>exactement la meme figure</strong> &mdash; l'un en deplacant un miroir, l'autre en tournant.</p>
+   <div class="mode-canvas-box" style="height:230px"><canvas id="pont-canvas"></canvas><div class="exag">meme &delta;, meme figure &mdash; seule l'origine de &delta; change</div></div>
+   <div class="control-row ms-ctrl" style="margin-top:12px">
+     <div class="control-label"><span>Difference de marche imposee &delta;</span><span class="control-value" id="pont-v">633 nm</span></div>
+     <input type="range" id="pont-r" min="0" max="2000" step="10" value="633">
+   </div>
+
+   <p>Le gyrolaser et le gyromètre à fibre optique d'une centrale inertielle ne sont donc rien d'autre que des interféromètres de Michelson refermés sur eux-mêmes. Comprendre les anneaux d'égale inclinaison, c'est déjà comprendre pourquoi un sous-marin sait de combien il a tourné sans jamais regarder dehors. <strong>L'interféromètre est l'instrument de base de la navigation inertielle optique.</strong></p>
+
+   <h3>Spectroscopie à transformée de Fourier</h3>
+   <p>On enregistre I(&delta;) pendant qu'on balaie le miroir : c'est l'<strong>interférogramme</strong>. Le théorème de Wiener-Khintchine dit que cet interférogramme est la transformée de Fourier du spectre de la source :</p>
+   <div class="eq">I(&delta;) = &int; S(&sigma;) [1 + cos(2&pi;&sigma;&delta;)] d&sigma;   avec &sigma; = 1/&lambda;</div>
+   <p>Une transformée de Fourier numérique rend S(&sigma;). C'est le principe du <strong>spectromètre FTIR</strong>, présent dans tous les laboratoires de chimie : il gagne un facteur 100 en rapport signal sur bruit sur un spectromètre à réseau, parce qu'il mesure toutes les longueurs d'onde en même temps (avantage de Fellgett) et qu'il n'a pas de fente d'entrée (avantage de Jacquinot). La résolution spectrale vaut &Delta;&sigma; = 1/&delta;max : elle ne dépend que de la course du miroir.</p>
+
+   <h3>Metrologie</h3>
+   <ul>
+    <li><strong>Etalon du mètre.</strong> Michelson compare le mètre-étalon à la raie rouge du cadmium en 1892. Le mètre restera défini par une longueur d'onde de 1960 à 1983.</li>
+    <li><strong>Machines-outils et lithographie.</strong> Un interféromètre laser mesure la position d'un chariot au nanomètre près sur plusieurs mètres de course. Les steppers de la microélectronique en dépendent entièrement.</li>
+    <li><strong>Controle de surfaces.</strong> En coin d'air, chaque frange est une ligne de niveau de la surface testée, espacée de &lambda;/2 en altitude. On contrôle ainsi la planéité d'un miroir de télescope à quelques nanomètres près.</li>
+    <li><strong>Indice de réfraction.</strong> On insère une cuve de longueur L dans un bras : &delta; = 2L(n &minus; 1). Compter les franges donne n à 10&#8315;&#8311; près.</li>
+    <li><strong>Tomographie optique cohérente (OCT).</strong> Un Michelson en lumière courte de cohérence : la faible longueur de cohérence sert de scalpel en profondeur. C'est l'examen de fond d'oeil de routine en ophtalmologie.</li>
+   </ul>
+
+   <h3>Astronomie et ondes gravitationnelles</h3>
+   <p><strong>Interferometrie stellaire.</strong> Michelson mesure en 1920 le diamètre angulaire de Betelgeuse (0,047 seconde d'arc) en cherchant la séparation des miroirs qui annule le contraste des franges. Toute l'interférométrie à longue base, radio comme optique, descend de cette idée.</p>
+   <p><strong>LIGO et Virgo.</strong> Le même schéma, avec des bras de 3 à 4 km et des cavités Fabry-Perot qui multiplient le trajet par 300 : une variation de longueur de 4&middot;10&#8315;&#8321;&#8312; m devient mesurable. Touche G pour la simulation.</p>
+
+   <h3>Le fil des cinq simulations</h3>
+   <ul>
+    <li><strong>Young</strong> &mdash; l'interférence existe. Deux fentes, des franges.</li>
+    <li><strong>Prisme de Newton</strong> &mdash; la lumière blanche est une somme de couleurs. C'est ce qui limite ici la longueur de cohérence.</li>
+    <li><strong>Michelson</strong> &mdash; l'interférence devient un instrument de mesure. Le chaînon manquant.</li>
+    <li><strong>Sagnac</strong> &mdash; le même instrument mesure une rotation. La navigation inertielle optique.</li>
+    <li><strong>Oscillation de Schuler</strong> &mdash; ce que devient l'erreur d'une centrale ainsi construite, une fois embarquée sur une Terre ronde.</li>
+   </ul>
+  </div>
+ </div>
+</div>
+
+<!-- ═══ AIDE ═══ -->
+<div class="overlay" id="ov-aide">
+ <div class="ov-card">
+  <div class="ov-header"><span class="ov-title">Aide &mdash; commandes</span><button class="ov-close" data-close="ov-aide">&#10005;</button></div>
+  <div class="ov-body">
+   <div class="kbd-list">
+    <div class="kr"><kbd>T</kbd><span>Théorie de l'interféromètre</span></div>
+    <div class="kr"><kbd>M</kbd><span>Etablissement mathématique</span></div>
+    <div class="kr"><kbd>C</kbd><span>Cohérence et lumière blanche</span></div>
+    <div class="kr"><kbd>H</kbd><span>Michelson-Morley 1887</span></div>
+    <div class="kr"><kbd>G</kbd><span>LIGO &mdash; ondes gravitationnelles</span></div>
+    <div class="kr"><kbd>A</kbd><span>Applications et lien avec Sagnac</span></div>
+    <div class="kr"><kbd>S</kbd><span>Spectroscopie par transformée de Fourier</span></div>
+    <div class="kr"><kbd>Q</kbd><span>Quiz &mdash; 12 questions</span></div>
+    <div class="kr"><kbd>?</kbd><span>Cette aide</span></div>
+    <div class="kr"><kbd>F</kbd><span>Plein écran</span></div>
+    <div class="kr"><kbd>Esc</kbd><span>Fermer l'overlay</span></div>
+    <div class="kr"><kbd>&larr; &rarr;</kbd><span>Déplacer M1 de 10 nm</span></div>
+    <div class="kr"><kbd>Maj + &larr; &rarr;</kbd><span>Déplacer M1 de 50 nm</span></div>
+    <div class="kr"><kbd>&uarr; &darr;</kbd><span>Régler l'inclinaison de M2</span></div>
+    <div class="kr"><kbd>Espace</kbd><span>Balayage automatique</span></div>
+    <div class="kr"><kbd>R</kbd><span>Réinitialiser l'appareil</span></div>
+    <div class="kr"><kbd>1..5</kbd><span>Configurations prédéfinies</span></div>
+   </div>
+   <div class="note" style="margin-top:18px">Simulation autonome : aucun accès réseau, aucun stockage navigateur. Le fichier peut être lance par double-clic depuis une clé USB.</div>
+  </div>
+ </div>
+</div>
+<!-- ═══ MICHELSON-MORLEY ═══ -->
+<div class="overlay" id="ov-morley">
+ <div class="ov-card wide">
+  <div class="ov-header"><span class="ov-title">Michelson-Morley 1887 &mdash; la chasse au vent d'éther</span><button class="ov-close" data-close="ov-morley">&#10005;</button></div>
+  <div class="ov-body">
+   <p>La lumière était une onde ; une onde se propage dans un milieu ; ce milieu, on l'appelait l'<em>éther</em>. La Terre, filant à 30 km/s sur son orbite, devait donc subir un <strong>vent d'éther</strong>. Un bras d'interféromètre oriente dans le vent et un bras perpendiculaire ne devaient pas mettre le même temps à être parcourus. En faisant tourner l'appareil, on devait voir les franges défiler.</p>
+   <p>Michelson et Morley montèrent l'appareil sur un bloc de grès de 1,5 tonne flottant sur un bain de mercure, dans le sous-sol de la Case School of Applied Science à Cleveland. Le bloc tournait sans a-coup ; on relevait la position des franges tous les huitièmes de tour.</p>
+
+   <div class="mode-grid">
+     <div class="mode-canvas-box"><canvas id="mm-canvas"></canvas><div class="exag" id="mm-exag">bloc de grès sur mercure &mdash; vue de dessus</div></div>
+     <div class="mode-side">
+       <div class="ms-stat"><div class="lbl">Orientation de l'appareil</div><div class="val hi" id="mm-phi">0&deg;</div></div>
+       <div class="ms-stat"><div class="lbl">v&sup2;/c&sup2;</div><div class="val" id="mm-beta">1,00 &times; 10&#8315;&#8312;</div></div>
+       <div class="ms-stat"><div class="lbl">Prédiction éther &Delta;N</div><div class="val warn" id="mm-pred">0,400 frange</div></div>
+       <div class="ms-stat"><div class="lbl">Mesure réelle 1887</div><div class="val ok" id="mm-mes">0,003 frange</div></div>
+       <div class="ms-stat"><div class="lbl">Verdict</div><div class="val bad" id="mm-verdict">Aucun vent d'éther</div></div>
+       <div class="control-row ms-ctrl">
+         <div class="control-label"><span>Orientation</span><span class="control-value" id="mm-v-phi">0&deg;</span></div>
+         <input type="range" id="mm-r-phi" min="0" max="360" step="1" value="0">
+       </div>
+       <div class="control-row ms-ctrl">
+         <div class="control-label"><span>Vitesse v</span><span class="control-value" id="mm-v-v">30 km/s</span></div>
+         <input type="range" id="mm-r-v" min="0" max="120" step="1" value="30">
+       </div>
+     </div>
+   </div>
+
+   <div class="mode-buttons">
+     <button id="mm-rotate">Faire tourner le bloc</button>
+     <button id="mm-reset">Remettre à 0&deg;</button>
+   </div>
+
+   <h3>Le calcul de 1887</h3>
+   <p>Si l'éther existe, le bras parallèle au vent et le bras perpendiculaire ne sont pas parcourus dans le même temps. Au premier ordre en v&sup2;/c&sup2;, la différence de marche entre les deux orientations extrêmes de l'appareil vaut :</p>
+   <div class="eq">&Delta;N = (2L/&lambda;) &middot; (v&sup2;/c&sup2;)</div>
+   <p>Avec L = 11 m (longueur effective obtenue par réflexions multiples), v = 30 km/s, c = 3&middot;10&#8312; m/s et &lambda; = 550 nm :</p>
+   <div class="eq alt">v&sup2;/c&sup2; = (3&middot;10&#8308; / 3&middot;10&#8312;)&sup2; = 1&middot;10&#8315;&#8312;
+&Delta;N = (2 &times; 11 / 550&middot;10&#8315;&#8313;) &times; 1&middot;10&#8315;&#8312; = 4&middot;10&#8311; &times; 1&middot;10&#8315;&#8312; = <strong>0,4 frange</strong></div>
+   <p>Le décalage attendu varie en cos(2&phi;) : période de 180&deg;, puisque tourner l'appareil d'un demi-tour échange simplement les deux bras. Une demi-frange, c'est énorme : l'appareil savait détecter le centième de frange.</p>
+
+   <h3>Ce qu'ils ont mesure</h3>
+   <p>Moins de <strong>0,01 frange</strong>, soit quarante fois moins que prévu, et sans corrélation avec l'orientation. En déplaçant le curseur de vitesse ci-dessus, on constate qu'aucune valeur plausible de v ne sauve l'hypothèse : pour tomber sous le seuil de détection, il faudrait v &lt; 5 km/s, alors que la seule vitesse orbitale terrestre en vaut 30. Même en supposant que l'éther soit entraîné localement, l'expérience fut répétée à six mois d'intervalle, en altitude, sur des années, toujours avec le même résultat : rien.</p>
+
+   <h3>L'échec le plus fécond de la physique</h3>
+   <p>Ce fut, du vivant de ses auteurs, un échec. Michelson la considéra longtemps comme sa grande déception. FitzGerald puis Lorentz sauvèrent d'abord l'éther en supposant que les corps en mouvement se contractent d'un facteur &radic;(1 &minus; v&sup2;/c&sup2;) &mdash; un rustinage <em>ad hoc</em> qui, par une ironie remarquable, contenait déjà la bonne formule.</p>
+   <p>En 1905, Einstein tranche : il n'y a pas d'éther, et la vitesse de la lumière est la même dans tous les référentiels galiléens. Le résultat nul cesse alors d'être une anomalie pour devenir un <strong>principe</strong>. La contraction de Lorentz n'est plus une déformation de la matière, mais une propriété de l'espace-temps.</p>
+   <div class="note">Michelson reçut le prix Nobel de physique en 1907, le premier américain à l'obtenir &mdash; pour ses instruments de précision, non pour cette expérience. Il ne se rallia jamais complètement à la relativité.</div>
+   <p>Un siècle plus tard, le même instrument, agrandi d'un facteur mille, détectait la déformation de l'espace-temps que cette théorie avait prédite. Touche G.</p>
+  </div>
+ </div>
+</div>
+
+<!-- ═══ LIGO ═══ -->
+<div class="overlay" id="ov-ligo">
+ <div class="ov-card wide">
+  <div class="ov-header"><span class="ov-title">LIGO &mdash; 14 septembre 2015, GW150914</span><button class="ov-close" data-close="ov-ligo">&#10005;</button></div>
+  <div class="ov-body">
+   <p>Le même appareil. Une séparatrice, deux bras perpendiculaires, deux miroirs, une recombinaison. Seules les dimensions changent : les bras font <strong>4 kilomètres</strong>, et des cavités Fabry-Perot font faire au faisceau environ 300 allers-retours, portant le trajet effectif à 1120 km. Ce que l'on déplace, cette fois, ce n'est pas un miroir : c'est l'espace lui-même.</p>
+
+   <div class="mode-grid">
+     <div class="mode-canvas-box" style="height:360px"><canvas id="ligo-canvas"></canvas><div class="exag" id="ligo-exag">déformation exagérée &times;10&sup2;&#8304; pour la lisibilité</div></div>
+     <div class="mode-side">
+       <div class="ms-stat"><div class="lbl">Temps avant coalescence &tau;</div><div class="val hi" id="lg-tau">0,250 s</div></div>
+       <div class="ms-stat"><div class="lbl">Fréquence de l'onde</div><div class="val hi" id="lg-f">32 Hz</div></div>
+       <div class="ms-stat"><div class="lbl">Amplitude h (strain)</div><div class="val" id="lg-h">2,1 &times; 10&#8315;&sup2;&sup2;</div></div>
+       <div class="ms-stat"><div class="lbl">&Delta;L = h &middot; L (L = 4 km)</div><div class="val warn" id="lg-dl">8,4 &times; 10&#8315;&sup1;&#8313; m</div></div>
+       <div class="ms-stat"><div class="lbl">Separation des trous noirs</div><div class="val" id="lg-sep">700 km</div></div>
+       <div class="ms-stat"><div class="lbl">Phase</div><div class="val ok" id="lg-phase">Spirale</div></div>
+       <div class="control-row ms-ctrl">
+         <div class="control-label"><span>Vitesse de lecture</span><span class="control-value" id="lg-v-speed">1/40</span></div>
+         <input type="range" id="lg-r-speed" min="1" max="10" step="1" value="3">
+       </div>
+     </div>
+   </div>
+
+   <div class="mode-buttons">
+     <button id="lg-play" class="active">Pause</button>
+     <button id="lg-replay">Rejouer l'événement</button>
+   </div>
+
+   <h3>L'ordre de grandeur</h3>
+   <div class="eq">&Delta;L = h &middot; L</div>
+   <p>Pour GW150914, h &asymp; 1&middot;10&#8315;&sup2;&sup1; au maximum et L = 4 km :</p>
+   <div class="eq alt">&Delta;L = 10&#8315;&sup2;&sup1; &times; 4&middot;10&sup3; = 4&middot;10&#8315;&sup1;&#8312; m</div>
+   <p>Un proton mesure environ 0,84&middot;10&#8315;&sup1;&#8309; m de rayon. La variation de longueur des bras de LIGO vaut donc environ <strong>un deux-centième du rayon d'un proton</strong>. C'est la mesure de longueur la plus fine jamais réalisée par un être humain.</p>
+   <div class="warnbox">Honnêteté obligatoire : à l'échelle du dessin ci-dessus, ce déplacement représente 10&#8315;&sup2;&sup2; pixel. Il est <strong>rigoureusement invisible</strong>. La déformation affichée est exagérée d'un facteur 10&sup2;&#8304;, exactement comme l'est le déphasage Sagnac dans la simulation correspondante, et pour la même raison : sans exagération, il n'y a rien à voir.</div>
+
+   <h3>Le chirp</h3>
+   <p>Deux trous noirs en orbite perdent de l'énergie par rayonnement gravitationnel. Leur orbite se resserre, donc leur fréquence orbitale augmente, donc ils rayonnent plus fort : la spirale s'emballe. En approximation newtonienne, avec &tau; = t_c &minus; t le temps restant avant la coalescence :</p>
+   <div class="eq">f(&tau;) = 134 Hz &times; (1,21 M&#9737; / M_c)^(5/8) &times; (1 s / &tau;)^(3/8)
+h(&tau;) &prop; f(&tau;)^(2/3)</div>
+   <p>M_c est la <strong>masse de chirp</strong>, seule combinaison des deux masses qui gouverne le signal :</p>
+   <div class="eq alt">M_c = (m1 m2)^(3/5) / (m1 + m2)^(1/5)</div>
+   <p>Pour GW150914 (36 et 29 masses solaires), M_c &asymp; 28 M&#9737;. La formule donne alors :</p>
+   <div class="table-scroll">
+   <table class="cmp-table">
+    <tr><th>&tau; avant coalescence</th><th>Fréquence f</th></tr>
+    <tr><td>0,2 s</td><td class="hi">34 Hz</td></tr>
+    <tr><td>0,01 s</td><td class="hi">106 Hz</td></tr>
+    <tr><td>0,002 s</td><td class="hi">193 Hz</td></tr>
+   </table>
+   </div>
+   <p>Le signal balaie donc 35 à 250 Hz en 0,2 seconde &mdash; conformément à ce qui a été enregistré le 14 septembre 2015 à 09 h 50 min 45 s UTC, à 7 millisecondes d'intervalle par les deux détecteurs de Hanford et Livingston. Le signal audible est un glissando montant : d'où le nom de <em>chirp</em>, gazouillis.</p>
+   <p>Après la fusion vient le <strong>ringdown</strong> : le trou noir final, de 62 masses solaires, oscille brièvement autour de sa forme d'équilibre en émettant une sinusoïde amortie à 250 Hz environ, éteinte en quelques millisecondes. Trois masses solaires ont ete converties en ondes gravitationnelles en une fraction de seconde &mdash; une puissance instantanée supérieure à celle de toute la lumière émise par l'univers observable.</p>
+
+   <h3>De 1887 à 2015</h3>
+   <p>L'appareil qui n'avait rien trouvé en 1887 a fourni la preuve de la théorie nee de cet échec. C'est le même schéma optique, la même formule d'intensité, la même lecture d'une différence de marche en fractions de frange. Michelson cherchait un mouvement dans l'espace absolu ; LIGO a mesuré l'espace lui-même en train de vibrer.</p>
+  </div>
+ </div>
+</div>
+
+<!-- ═══ SPECTROSCOPIE PAR TRANSFORMEE DE FOURIER ═══ -->
+<div class="overlay" id="ov-ftir">
+ <div class="ov-card wide">
+  <div class="ov-header"><span class="ov-title">Spectroscopie par transformee de Fourier</span><button class="ov-close" data-close="ov-ftir">&#10005;</button></div>
+  <div class="ov-body">
+   <p>L'interferometre cesse ici d'etre un comparateur de longueurs pour devenir un <em>spectrometre</em>. On balaie le miroir en enregistrant l'intensite : la courbe I(&delta;) obtenue s'appelle l'<strong>interferogramme</strong>. Le theoreme de Wiener-Khintchine dit qu'elle est la transformee de Fourier du spectre de la source :</p>
+   <div class="eq">I(&delta;) = &int; S(&sigma;) [1 + cos(2&pi;&sigma;&delta;)] d&sigma;      &sigma; = 1/&lambda;</div>
+   <p>Il suffit donc de transformer l'interferogramme en sens inverse pour retrouver S(&sigma;), c'est-a-dire le spectre. C'est exactement ce que fait le calcul ci-dessous : rien n'est plaque, le spectre affiche est <strong>reconstruit</strong> a partir de la seule courbe I(&delta;).</p>
+
+   <div class="mode-canvas-box" style="height:150px"><canvas id="ftir-inter"></canvas></div>
+   <div class="mode-canvas-box" style="height:210px;margin-top:12px"><canvas id="ftir-spec"></canvas></div>
+
+   <div class="mode-grid" style="grid-template-columns:1fr 1fr;margin-top:14px">
+     <div class="control-row ms-ctrl">
+       <div class="control-label"><span>Course du miroir (&delta;max)</span><span class="control-value" id="ftir-v-course">0,50 mm</span></div>
+       <input type="range" id="ftir-r-course" min="10" max="2000" step="10" value="500">
+     </div>
+     <div class="mode-side">
+       <div class="ms-stat"><div class="lbl">Resolution &Delta;&sigma; = 1/&delta;max</div><div class="val hi" id="ftir-res">&mdash;</div></div>
+     </div>
+   </div>
+   <div class="mode-buttons">
+     <button id="ftir-go">Relancer l'acquisition</button>
+     <button id="ftir-src-laser">Source : laser</button>
+     <button id="ftir-src-blanche">Source : lampe blanche</button>
+     <button id="ftir-src-sodium">Source : doublet Na</button>
+   </div>
+   <div class="note" id="ftir-note">&mdash;</div>
+
+   <h3>Ce qu'il faut voir</h3>
+   <ul>
+    <li><strong>Laser.</strong> L'interferogramme est une sinusoide qui ne s'amortit pas : le spectre reconstruit est une raie unique. Plus la course est longue, plus la raie est fine.</li>
+    <li><strong>Lampe blanche.</strong> L'interferogramme n'est qu'une breve bouffee autour de &delta; = 0, large de quelques micrometres : le spectre reconstruit est une large bosse couvrant tout le visible. Une source large en frequence donne un interferogramme court, et reciproquement.</li>
+    <li><strong>Doublet du sodium.</strong> C'est le cas decisif. L'interferogramme presente des <em>battements</em> : le contraste s'annule periodiquement. Avec une course courte, le spectre reconstruit ne montre qu'une seule raie ; en allongeant la course au-dela du millimetre, <strong>la raie se dedouble</strong> et l'on mesure les 0,6 nm qui separent D1 de D2.</li>
+   </ul>
+
+   <h3>La resolution ne depend que de la course</h3>
+   <div class="eq alt">&Delta;&sigma; = 1/&delta;max     soit    &Delta;&lambda; = &lambda;&sup2;/&delta;max</div>
+   <p>A 589 nm, separer les deux raies du sodium (0,6 nm) exige &delta;max &gt; &lambda;&sup2;/&Delta;&lambda; = 0,58 mm. Le curseur permet de le verifier : en dessous, les deux raies restent confondues ; au-dela, elles se separent. <strong>Aucune fente, aucun reseau : la resolution d'un spectrometre a transformee de Fourier est fixee par la course mecanique d'un miroir.</strong></p>
+   <p>C'est ce principe qui equipe les spectrometres infrarouges de tous les laboratoires de chimie. Il gagne un facteur important en rapport signal sur bruit sur un spectrometre a reseau, parce qu'il mesure toutes les longueurs d'onde simultanement (avantage de Fellgett) et qu'il n'a pas de fente limitant le flux (avantage de Jacquinot).</p>
+   <div class="note">Michelson n'avait pas d'ordinateur : il relevait la position des brouillages a l'oeil et remontait au spectre par le calcul. C'est ainsi qu'il a mesure la structure fine de raies que les spectrometres de son epoque ne savaient pas resoudre.</div>
+  </div>
+ </div>
+</div>
+
+<!-- ═══ QUIZ ═══ -->
+<div class="overlay" id="ov-quiz">
+ <div class="ov-card">
+  <div class="ov-header"><span class="ov-title">Quiz &mdash; 12 questions</span><button class="ov-close" data-close="ov-quiz">&#10005;</button></div>
+  <div class="ov-body">
+   <div id="quiz-list"></div>
+   <div class="qz-score" id="quiz-score">Score : 0 / 12</div>
+   <div class="qz-actions"><button id="quiz-reset">Recommencer</button></div>
+  </div>
+ </div>
+</div>
+<script>
+'use strict';
+
+/* ══════════════════════════════════════════════════════════════
+   CONSTANTES ET ÉTAT
+   ══════════════════════════════════════════════════════════════ */
+const C_LUM   = 299792458;          // m/s
+const THETA_MAX = 88 * Math.PI/180; // demi-angle du champ des anneaux
+const FIELD_W = 10e-3;              // largeur du champ image du miroir (coin d'air), m
+const PHI_R   = Math.PI/2;          // déphasage achromatique de la voie de réflexion (pi/2 dans cos^2)
+
+const SRC = {
+  laser : { nom:'Laser He-Ne',       lam0:632.8e-9, dlam:0.002e-9, mono:true  },
+  blanche:{ nom:'Lampe blanche',     lam0:550e-9,   dlam:300e-9,   mono:false },
+  sodium: { nom:'Doublet du sodium', lam0:589.3e-9, dlam:0.6e-9,   mono:false }
+};
+
+const st = {
+  e      : 1.5e-6,     // écart des bras d1 - d2, en m
+  alpha  : 0,          // inclinaison de M2, en rad
+  lambda : 435.8e-9,   // longueur d'onde réglable de la source monochromatique
+  source : 'laser',
+  sweep  : 0,          // 0 = arrêt, jusqu'à 20
+  sweepDir : -1,
+  compensatrice : true,   // lame compensatrice en place
+  t      : 0,
+  mesure : { on:false, started:false, n:0, e0:0, eLast:0, lastOrder:0 }
+};
+
+/* ══════════════════════════════════════════════════════════════
+   SPECTRE
+   ══════════════════════════════════════════════════════════════ */
+
+/* ── Couleur d'une longueur d'onde : CIE 1931 ──────────────────────────────
+   Remplace l'approximation par morceaux dite « de Bruton », qui rendait le
+   589 nm JAUNE au lieu d'orange et le 435,8 nm BLEU au lieu de mauve. C'est
+   exactement le calcul de la page d'accueil du site : ajustements gaussiens de
+   Wyman pour les fonctions colorimétriques, passage en sRGB linéaire, retour
+   dans le gamut par ÉCRÊTAGE des composantes négatives — ajouter du blanc
+   ferait virer le rouge pur au rose. Une seule et même couleur pour une même
+   longueur d'onde, du faisceau du prisme jusqu'ici. */
+function _gaussPM(x, mu, s1, s2){ const t=(x-mu)/(x<mu?s1:s2); return Math.exp(-0.5*t*t); }
+function cieLineaire(l){
+  /* ── Bornes de TEINTE, indispensables ────────────────────────────────
+     Au-delà de 645 nm et en deçà de 420 nm, la chromaticité du spectre a
+     convergé : l'œil ne distingue plus qu'un rouge profond d'un côté, un
+     violet de l'autre, et seule la luminosité continue de baisser.
+     Mais les ajustements gaussiens, eux, continuent de décroître à des
+     vitesses différentes — au-delà de 700 nm la composante Y finit par
+     dépasser X, le rouge passe négatif, et la normalisation par le maximum
+     transforme un résidu infime en VERT SATURÉ. C'est ce que Tom a vu en
+     poussant le curseur de Sagnac : orange à 700, jaune-vert à 720, vert pur
+     à 740. On borne donc la longueur d'onde qui sert à calculer la TEINTE ;
+     l'extinction aux bords, elle, reste fonction de la vraie λ. */
+  l = Math.max(420, Math.min(645, l));
+  const X = 1.056*_gaussPM(l,599.8,37.9,31.0) + 0.362*_gaussPM(l,442.0,16.0,26.7)
+          - 0.065*_gaussPM(l,501.1,20.4,26.2);
+  const Y = 0.821*_gaussPM(l,568.8,46.9,40.5) + 0.286*_gaussPM(l,530.9,16.3,31.1);
+  const Z = 1.217*_gaussPM(l,437.0,11.8,36.0) + 0.681*_gaussPM(l,459.0,26.0,13.8);
+  let r =  3.2406*X - 1.5372*Y - 0.4986*Z;
+  let g = -0.9689*X + 1.8758*Y + 0.0415*Z;
+  let b =  0.0557*X - 0.2040*Y + 1.0570*Z;
+  r=Math.max(0,r); g=Math.max(0,g); b=Math.max(0,b);
+  const m = Math.max(r,g,b) || 1;
+  return [r/m, g/m, b/m];
+}
+function cieSRGB(l){ const c=cieLineaire(l); return [Math.pow(c[0],1/2.2), Math.pow(c[1],1/2.2), Math.pow(c[2],1/2.2)]; }
+
+function wl2rgb(nm){
+  const c = cieSRGB(nm);
+  /* Extinction aux bords du visible : conservée telle quelle, c'est ce qui
+     empêche les extrémités du spectre de peser autant que son centre. */
+  let f=1;
+  if(nm>=380 && nm<420) f=0.3+0.7*(nm-380)/40;
+  else if(nm>700 && nm<=780) f=0.3+0.7*(780-nm)/80;
+  return [c[0]*f, c[1]*f, c[2]*f];
+}
+
+
+// Somme spectrale de la lampe blanche : 31 raies échantillonnant le spectre
+// d'emission, pondere par une gaussienne centrée sur 550 nm de largeur à
+// mi-hauteur 275 nm. Aucune enveloppe de contraste n'est appliquee : la perte
+// de visibilite est le résultat de la somme, comme dans l'expérience.
+// (Un spectre rectangulaire échantillonné trop grossièrement ferait
+//  reapparaitre artificiellement du contraste aux grandes différences de
+//  marche : c'est un repliement, pas de la physique.)
+const BLANC_N = 31, BLANC_MIN = 380, BLANC_MAX = 740, BLANC_SIG = 165;
+let SPECTRE = [];
+function poidsBlanc(nm){ const u=(nm-550)/BLANC_SIG; return Math.exp(-u*u); }
+function majSpectre(){
+  SPECTRE = [];
+  if(st.source === 'blanche'){
+    for(let i=0;i<BLANC_N;i++){
+      const nm = BLANC_MIN + (BLANC_MAX-BLANC_MIN)*i/(BLANC_N-1);
+      SPECTRE.push({ lam:nm*1e-9, w:poidsBlanc(nm), rgb:wl2rgb(nm) });
+    }
+  } else if(st.source === 'sodium'){
+    SPECTRE.push({ lam:589.0e-9, w:1, rgb:wl2rgb(589.0) });
+    SPECTRE.push({ lam:589.6e-9, w:1, rgb:wl2rgb(589.6) });
+  } else {
+    const nm = st.lambda*1e9;
+    SPECTRE.push({ lam:st.lambda, w:1, rgb:wl2rgb(nm) });
+  }
+  // Normalisation. Pour la lampe blanche, on équilibre canal par canal afin
+  // que la somme du spectre rende un blanc neutre. Pour une source
+  // monochromatique ou le doublet, un tel equilibrage detruirait la teinte
+  // (le rouge du He-Ne deviendrait jaune) : on normalise alors par la
+  // composante dominante, ce qui conserve la couleur de la raie.
+  let wp=[0,0,0], W=0;
+  for(const s of SPECTRE){ wp[0]+=s.w*s.rgb[0]; wp[1]+=s.w*s.rgb[1]; wp[2]+=s.w*s.rgb[2]; W+=s.w; }
+  const mx = Math.max(wp[0],wp[1],wp[2],1e-9);
+  if(st.source === 'blanche'){
+    WP = [ Math.max(wp[0],0.15*mx), Math.max(wp[1],0.15*mx), Math.max(wp[2],0.15*mx) ];
+  } else {
+    WP = [ mx, mx, mx ];
+  }
+  POIDS = W;
+}
+let WP=[1,1,1], POIDS=1;
+
+function lambdaMoy(){
+  if(st.source==='blanche') return 550e-9;
+  if(st.source==='sodium')  return 589.3e-9;
+  return st.lambda;
+}
+function deltaLambda(){
+  if(st.source==='blanche') return 275e-9;   // largeur à mi-hauteur du spectre échantillonné
+  if(st.source==='sodium')  return 0.6e-9;
+  return 0.002e-9;
+}
+function longueurCoherence(){ const l=lambdaMoy(); return l*l/deltaLambda(); }
+
+/* ── Lame compensatrice ───────────────────────────────────────────
+   Sans elle, le bras de M1 traverse le verre de la separatrice deux fois de
+   plus que l'autre. Le chemin optique supplementaire vaut 2 e_v (n-1), et
+   comme n depend de la longueur d'onde (dispersion), ce supplement est
+   DIFFERENT pour chaque couleur : c'est ce qui detruit les franges en lumiere
+   blanche alors qu'une source monochromatique n'y voit qu'un dephasage. */
+const EV_VERRE = 5e-3;                 // epaisseur de verre non compensee, m
+function indiceVerre(lamM){            // Cauchy, verre type BK7
+  const um = lamM*1e6;
+  return 1.5046 + 0.0042/(um*um);
+}
+function decalageCompensatrice(lamM){
+  return st.compensatrice ? 0 : 2*EV_VERRE*(indiceVerre(lamM) - 1);
+}
+
+/* Intensite d'une composante : I = 2 I0 cos^2(pi.delta/lambda + pi/2) */
+function intensiteMono(delta, lam){
+  const c = Math.cos(Math.PI*delta/lam + PHI_R);
+  return c*c;
+}
+
+/* Visibilite : module du degré de cohérence, calcule sur le spectre réel */
+function visibilite(delta){
+  let cr=0, ci=0;
+  for(const s of SPECTRE){
+    const p = 2*Math.PI*(delta + decalageCompensatrice(s.lam))/s.lam;
+    cr += s.w*Math.cos(p); ci += s.w*Math.sin(p);
+  }
+  return Math.min(1, Math.sqrt(cr*cr+ci*ci)/POIDS);
+}
+/* Version pour un spectre arbitraire (utilisee par la courbe de cohérence) */
+function visibiliteSpec(delta, spec){
+  let cr=0, ci=0, W=0;
+  for(const s of spec){
+    const p = 2*Math.PI*delta/s.lam;
+    cr += s.w*Math.cos(p); ci += s.w*Math.sin(p); W += s.w;
+  }
+  return Math.min(1, Math.sqrt(cr*cr+ci*ci)/W);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   TABLE DE CONVERSION delta -> RVB
+   ══════════════════════════════════════════════════════════════ */
+let LUT = null, LUT_N = 0, LUT_MIN = 0, LUT_INV = 1;
+function construireLUT(dmin, dmax){
+  const lmin = Math.min.apply(null, SPECTRE.map(s=>s.lam));
+  let span = dmax - dmin;
+  if(!isFinite(span) || span < lmin*0.05) { const c=(dmin+dmax)/2; dmin=c-lmin*0.05; dmax=c+lmin*0.05; span=dmax-dmin; }
+  let n = Math.round(24 * span / lmin) + 2;
+  n = Math.max(256, Math.min(8192, n));
+  if(!LUT || LUT_N !== n) { LUT = new Float32Array(n*3); LUT_N = n; }
+  LUT_MIN = dmin; LUT_INV = (n-1)/span;
+  const g = 1/1.9;
+  for(let i=0;i<n;i++){
+    const d = dmin + span*i/(n-1);
+    let R=0,G=0,B=0;
+    for(let k=0;k<SPECTRE.length;k++){
+      const s = SPECTRE[k];
+      const I = intensiteMono(d + decalageCompensatrice(s.lam), s.lam) * s.w;
+      R += I*s.rgb[0]; G += I*s.rgb[1]; B += I*s.rgb[2];
+    }
+    R/=WP[0]; G/=WP[1]; B/=WP[2];
+    LUT[3*i]   = 255*Math.pow(Math.min(1,Math.max(0,R)), g);
+    LUT[3*i+1] = 255*Math.pow(Math.min(1,Math.max(0,G)), g);
+    LUT[3*i+2] = 255*Math.pow(Math.min(1,Math.max(0,B)), g);
+  }
+}
+function lutIdx(d){
+  let i = ((d - LUT_MIN)*LUT_INV)|0;
+  if(i<0) i=0; else if(i>=LUT_N) i=LUT_N-1;
+  return 3*i;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   CANEVAS PRINCIPAL
+   ══════════════════════════════════════════════════════════════ */
+const cvs = document.getElementById('main-canvas');
+const ctx = cvs.getContext('2d');
+let cw=0, ch=0, dpr=1;
+const L = { schem:{x:0,y:0,w:0,h:0}, field:{cx:0,cy:0,R:0}, prof:{x:0,y:0,w:0,h:0}, wide:true, prof_on:true };
+
+let fieldCv = document.createElement('canvas');
+let fieldCtx = fieldCv.getContext('2d');
+let fieldImg = null, cosTab = null, cosTabR = -1;
+// tables de rendu rapide, reconstruites uniquement au redimensionnement
+let q2Tab = null, xMin = null, xMax = null, rowBuf = null;
+// signature du champ : tant qu'elle ne change pas, l'image calculee est reutilisee
+let champSig = '', champCout = 0, champSaut = false;
+
+function redimensionner(){
+  const r = cvs.getBoundingClientRect();
+  dpr = Math.min(window.devicePixelRatio||1, 2);
+  cw = Math.max(320, Math.round(r.width));
+  ch = Math.max(260, Math.round(r.height));
+  cvs.width = Math.round(cw*dpr); cvs.height = Math.round(ch*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+
+  // hauteur réelle du bloc de raccourcis : elle dépend de la mise en page CSS
+  // (colonne ou rangee repliee), on la mesure plutot que de la supposer
+  const scEl = document.querySelector('.shortcuts');
+  const scR0 = scEl ? scEl.getBoundingClientRect() : {height:0,width:0};
+  const scBas = 14 + scR0.height;          // bas du bloc dans le canevas
+  const scDroite = 16 + scR0.width;        // bord droit du bloc
+
+  // Cote à cote seulement si le canevas est reellement en paysage : sur un
+  // canevas large mais court, l'empilement ecraserait le schéma.
+  // deux colonnes des que la largeur le permet vraiment : soit le canevas est
+  // nettement en paysage, soit il est large dans l'absolu
+  L.wide = cw >= 560 && (cw >= ch*1.15 || cw >= 1000);
+  if(L.wide){
+    const sw = cw*0.455, fw = cw - sw;
+    // Le montage optique prime sur les raccourcis : il prend toute la hauteur
+    // du canevas. Le bloc de raccourcis tient dans le quart haut-gauche, qui
+    // est justement la zone vide du schéma (la séparatrice est à 40 % de la
+    // largeur, l'axe source-M1 à 56 % de la hauteur). Il suffit de garantir
+    // que le bras vertical passe à droite du bloc : on résout l'indentation
+    // minimale qui place la séparatrice au-delà, le plus souvent nulle.
+    const padEst = Math.max(8, Math.min(30, sw*0.05, (ch-42)*0.07));
+    // la marge de 50 px couvre la demi-largeur du miroir M2, centré sur l'axe
+    let xS = (scDroite + 50 - 0.20*padEst - 0.40*sw) / 0.60;
+    // Sur un canevas court, l'axe source-M1 remonte jusqu'au bloc : il faut
+    // alors dégager aussi la source, qui est près du bord gauche.
+    const axeY = padEst + 16 + 0.56*(ch - 42 - padEst - (padEst+16));
+    if(axeY < scBas + 36){
+      xS = Math.max(xS, (scDroite + 20 - 0.92*padEst - 0.04*sw) / 0.96);
+    }
+    xS = Math.max(0, Math.min(xS, Math.max(0, sw - 230)));
+    // Si le bloc est replié en rangée, il déborde la colonne du schéma : aucun
+    // décalage latéral ne peut l'éviter, on lui réserve alors de la hauteur.
+    let yS = 0;
+    if(scDroite > sw - 40){ yS = scBas + 10; xS = 0; }
+    L.schem = { x:xS, y:yS, w: sw - xS, h: ch - yS - 42 };   // 42 px laissés au crédit
+    const yF = scDroite > sw ? Math.max(34, scBas + 16) : 34;
+    const basPad = 56, titreH = 22;
+    L.prof_on = (ch - yF - basPad) > 300;
+    const profH = L.prof_on ? 96 : 0;
+    const R = Math.max(46, Math.min(fw*0.40, (ch - yF - basPad - profH - titreH)/2));
+    const totalH = titreH + 2*R + (L.prof_on ? 40 + profH - 12 : 0);
+    const haut0 = yF + Math.max(0, (ch - yF - basPad - totalH)/2);
+    L.field = { cx: sw + fw*0.50, cy: haut0 + titreH + R, R:R };
+    L.prof  = { x: sw + 46, y: L.field.cy + R + 40, w: fw - 92, h: profH - 12 };
+  } else {
+    const bas = 62;                        // place reservee au credit
+    const haut = scBas + 12;
+    const util = ch - haut - bas;          // hauteur exploitable
+    const gap = 26;                        // titre au-dessus du champ
+    let R = Math.max(40, Math.min(cw*0.34, util*0.34));
+    let sh = util - 2*R - gap;
+    if(sh < 118){                          // canevas court : le schéma garde un minimum
+      sh = Math.min(118, util*0.42);
+      R  = Math.max(34, Math.min(cw*0.34, (util - sh - gap)/2));
+    }
+    L.schem = { x:0, y:haut, w:cw, h:sh };
+    L.prof_on = false;
+    L.field = { cx: cw*0.5, cy: haut + sh + gap + R, R:R };
+    L.prof  = { x:0,y:0,w:0,h:0 };
+  }
+
+  // Le rayon doit être entier : la largeur du canevas hors-écran et le pas de
+  // ligne de la boucle de rendu doivent coincider exactement, sinon la figure
+  // se décale d'un pixel à chaque ligne.
+  L.field.R = Math.round(L.field.R);
+  const S = 2*L.field.R;
+  if(fieldCv.width !== S || fieldCv.height !== S){
+    fieldCv.width = S; fieldCv.height = S;
+    fieldImg = fieldCtx.createImageData(S,S);
+  }
+  const Ri = L.field.R;
+  if(cosTabR !== Ri){
+    cosTabR = Ri;
+    cosTab = new Float32Array(Ri*Ri + 2);
+    for(let i=0;i<cosTab.length;i++) cosTab[i] = Math.cos(THETA_MAX*Math.sqrt(i)/Ri);
+    // indice de couleur associe a chaque r2 (rempli a chaque recalcul)
+    q2Tab = new Uint16Array(Ri*Ri + 2);
+    // bornes horizontales du disque, ligne par ligne : la boucle de rendu
+    // n'itere plus sur les pixels exterieurs et ne teste plus rien
+    xMin = new Int32Array(S); xMax = new Int32Array(S);
+    for(let j=0;j<S;j++){
+      const dy = j - Ri + 0.5;
+      const c = Ri*Ri - dy*dy;
+      if(c <= 0){ xMin[j]=0; xMax[j]=-1; continue; }
+      const demi = Math.sqrt(c);
+      xMin[j] = Math.max(0, Math.ceil(Ri - 0.5 - demi));
+      xMax[j] = Math.min(S-1, Math.floor(Ri - 0.5 + demi));
+    }
+    // le canal alpha est fixe une fois pour toutes : opaque dans le disque
+    const d = fieldImg.data;
+    for(let j=0;j<S;j++){
+      const a = xMin[j], b = xMax[j];
+      for(let i=a;i<=b;i++) d[4*(j*S+i)+3] = 255;
+    }
+    rowBuf = new Uint8ClampedArray(4*S);
+    champSig = '';                       // le cache du champ est perime
+  }
+}
+window.addEventListener('resize', redimensionner);
+
+/* ══════════════════════════════════════════════════════════════
+   RENDU DU CHAMP D'INTERFERENCE
+   ══════════════════════════════════════════════════════════════ */
+function poidsCoin(){
+  // transition continue entre les deux configurations d'observation
+  const a = st.alpha/5e-5;   // 0.05 mrad
+  return Math.max(0, Math.min(1, a));
+}
+
+/* Recalcule les pixels du champ. Deux chemins rapides exploitent le fait que
+   la couleur ne depend que d'une seule coordonnee :
+     - anneaux   : elle ne depend que du rayon      -> table radiale
+     - coin d'air: elle ne depend que de la colonne -> une ligne, puis copie
+   Le chemin general (fondu entre les deux regimes) ne sert que sur la plage
+   etroite ou alpha passe de 0 a 0,05 mrad. */
+function calculerChamp(R, S, wCoin){
+  const data = fieldImg.data;
+  const e = st.e, al = st.alpha;
+
+  if(wCoin === 0){
+    // ── anneaux : l'indice de couleur ne depend que de r2, indexe a l'entier
+    // exactement comme le fait le calcul de reference. Une passe sur R2
+    // entrees remplace le calcul complet sur les ~pi.R2 pixels du disque.
+    const deuxE = 2*e, nq = R*R;
+    for(let k=0;k<=nq;k++) q2Tab[k] = lutIdx(deuxE*cosTab[k]);
+    for(let j=0;j<S;j++){
+      const dy = j - R + 0.5, dy2 = dy*dy;
+      const a = xMin[j], b = xMax[j];
+      let p = 4*(j*S+a);
+      for(let i=a;i<=b;i++,p+=4){
+        const dx = i - R + 0.5;
+        const q = q2Tab[(dx*dx + dy2)|0];
+        data[p] = LUT[q]; data[p+1] = LUT[q+1]; data[p+2] = LUT[q+2];
+      }
+    }
+    return;
+  }
+
+  if(wCoin === 1){
+    // ── coin d'air : delta est affine en x, donc une seule ligne suffit
+    const kx = FIELD_W/S;
+    for(let i=0;i<S;i++){
+      const q = lutIdx(2*(e + al*(i - R + 0.5)*kx));
+      const t = 4*i;
+      rowBuf[t] = LUT[q]; rowBuf[t+1] = LUT[q+1]; rowBuf[t+2] = LUT[q+2]; rowBuf[t+3] = 255;
+    }
+    for(let j=0;j<S;j++){
+      const a = xMin[j], b = xMax[j];
+      if(b < a) continue;
+      data.set(rowBuf.subarray(4*a, 4*b+4), 4*(j*S+a));   // recopie de la corde
+    }
+    return;
+  }
+
+  // ── fondu entre les deux configurations d'observation
+  const kx = FIELD_W/S, w0 = 1-wCoin, deuxE = 2*e;
+  for(let j=0;j<S;j++){
+    const dy = j - R + 0.5, dy2 = dy*dy;
+    const a = xMin[j], b = xMax[j];
+    let p = 4*(j*S+a);
+    for(let i=a;i<=b;i++,p+=4){
+      const dx = i - R + 0.5;
+      const q1 = lutIdx(deuxE*cosTab[(dx*dx + dy2)|0]);
+      const q2 = lutIdx(2*(e + al*dx*kx));
+      data[p]   = w0*LUT[q1]   + wCoin*LUT[q2];
+      data[p+1] = w0*LUT[q1+1] + wCoin*LUT[q2+1];
+      data[p+2] = w0*LUT[q1+2] + wCoin*LUT[q2+2];
+    }
+  }
+}
+
+function dessinerChamp(){
+  const R = L.field.R;                 // déjà entier (voir redimensionner)
+  if(R < 8 || fieldCv.width !== 2*R) return;
+  const S = 2*R;
+  const wCoin = poidsCoin();
+  const e = st.e, al = st.alpha;
+  const demiL = FIELD_W/2;
+
+  // Le champ ne depend que de ces grandeurs : tant qu'elles ne bougent pas,
+  // l'image deja calculee est reaffichee telle quelle. C'est ce qui laisse
+  // toute la marge de calcul a l'animation des faisceaux.
+  const sig = e+'|'+al+'|'+st.lambda+'|'+st.source+'|'+R+'|'+st.compensatrice;
+  if(sig !== champSig){
+    // Garde adaptative : sur une machine lente ou un tres grand champ, le
+    // recalcul passe a une image sur deux. Les faisceaux, eux, continuent
+    // d'etre traces a chaque image.
+    if(champCout > 6 && !champSaut && champSig !== ''){
+      champSaut = true;
+    } else {
+      champSaut = false;
+      champSig = sig;
+      const t0 = performance.now();
+      // étendue de delta sur le champ, pour dimensionner la table
+      const cmin = Math.cos(THETA_MAX);
+      const cand = [];
+      if(wCoin < 1){ cand.push(2*e, 2*e*cmin); }
+      if(wCoin > 0){ cand.push(2*(e-al*demiL), 2*(e+al*demiL)); }
+      construireLUT(Math.min.apply(null,cand), Math.max.apply(null,cand));
+      calculerChamp(R, S, wCoin);
+      fieldCtx.putImageData(fieldImg,0,0);
+      champCout = champCout*0.7 + (performance.now()-t0)*0.3;
+    }
+  }
+
+  const cx=L.field.cx, cy=L.field.cy;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx,cy,R,0,Math.PI*2); ctx.clip();
+  ctx.drawImage(fieldCv, cx-R, cy-R);
+  ctx.restore();
+
+  // cadre et reperes
+  ctx.save();
+  ctx.strokeStyle='rgba(56,196,255,.35)'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.arc(cx,cy,R+1,0,Math.PI*2); ctx.stroke();
+  ctx.strokeStyle='rgba(230,237,247,.16)'; ctx.lineWidth=1; ctx.setLineDash([3,5]);
+  ctx.beginPath(); ctx.moveTo(cx-R,cy); ctx.lineTo(cx+R,cy); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  // titre du regime + échelle
+  const petit = R < 110;
+  ctx.font = (petit?'9px ':'10.5px ')+"var(--font-mono),'Consolas',monospace";
+  ctx.textAlign='center'; ctx.textBaseline='alphabetic';
+  ctx.fillStyle='rgba(159,176,204,.9)';
+  const titre = wCoin>0.5 ? "COIN D'AIR - franges d'égale épaisseur"
+                          : "ANNEAUX D'ÉGALE INCLINAISON";
+  ctx.fillText(titre, cx, cy-R-14);
+  ctx.fillStyle='rgba(122,138,168,.85)';
+  const sousT = wCoin>0.5 ? ('champ de '+(FIELD_W*1e3).toFixed(0)+' mm sur le miroir - localisées sur M1')
+                          : ('champ angulaire +/- '+(THETA_MAX*180/Math.PI).toFixed(0)+' deg - localisées à l\'infini');
+  if(!petit) ctx.fillText(sousT, cx, cy-R-2);
+
+  // barre d'échelle — seulement si la place existe sous le champ
+  if(!petit && cy+R+30 < ch-32){
+    const y = cy+R+18;
+    if(wCoin>0.5){
+      const mmPix = (2*R)/(FIELD_W*1e3);
+      const len = mmPix*2;
+      ctx.strokeStyle='rgba(159,176,204,.5)'; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(cx-len/2,y); ctx.lineTo(cx+len/2,y);
+      ctx.moveTo(cx-len/2,y-4); ctx.lineTo(cx-len/2,y+4);
+      ctx.moveTo(cx+len/2,y-4); ctx.lineTo(cx+len/2,y+4); ctx.stroke();
+      ctx.fillStyle='rgba(159,176,204,.75)'; ctx.fillText('2 mm', cx, y+15);
+    } else {
+      ctx.fillStyle='rgba(159,176,204,.75)';
+      const nA = nbAnneaux();
+      ctx.fillText(nA + (nA>1?' anneaux dans le champ':' anneau dans le champ'), cx, y+4);
+    }
+  }
+
+  // marqueur du contact optique
+  if(Math.abs(st.e) < 4e-8 && wCoin < 0.5){
+    ctx.fillStyle='rgba(251,191,36,.95)';
+    ctx.font="11px var(--font-mono),'Consolas',monospace";
+    ctx.fillText('CONTACT OPTIQUE - teinte plate', cx, cy);
+  }
+}
+
+function nbAnneaux(){
+  const lam = lambdaMoy();
+  return Math.floor(2*Math.abs(st.e)*(1-Math.cos(THETA_MAX))/lam);
+}
+function nbFranges(){
+  if(st.alpha <= 0) return 0;
+  return Math.floor(FIELD_W / (lambdaMoy()/(2*st.alpha)));
+}
+</script>
+<script>
+'use strict';
+/* ══════════════════════════════════════════════════════════════
+   SCHEMA OPTIQUE (vue de dessus)
+   ══════════════════════════════════════════════════════════════ */
+function couleurFaisceau(a){
+  if(st.source==='blanche') return 'rgba(232,238,250,'+a+')';
+  const c = wl2rgb(lambdaMoy()*1e9);
+  const m = Math.max(c[0],c[1],c[2],1e-6);
+  return 'rgba('+Math.round(255*c[0]/m)+','+Math.round(255*c[1]/m)+','+Math.round(255*c[2]/m)+','+a+')';
+}
+
+function miroirHachure(x,y,ang,demi,cote){
+  ctx.save(); ctx.translate(x,y); ctx.rotate(ang);
+  ctx.strokeStyle='#cfe0f5'; ctx.lineWidth=3; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(-demi,0); ctx.lineTo(demi,0); ctx.stroke();
+  ctx.strokeStyle='rgba(159,176,204,.45)'; ctx.lineWidth=1;
+  for(let s=-demi+3; s<demi; s+=6){
+    ctx.beginPath(); ctx.moveTo(s,0); ctx.lineTo(s-5*cote, 7*cote); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function faisceau(x1,y1,x2,y2,larg,alpha,anim){
+  ctx.save();
+  ctx.strokeStyle = couleurFaisceau(alpha);
+  ctx.lineWidth = larg;
+  ctx.lineCap='round';
+  if(anim){ ctx.setLineDash([9,7]); ctx.lineDashOffset = -st.t*46; }
+  ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+  ctx.restore();
+}
+
+function fleche(x1,y1,x2,y2,col,txt){
+  ctx.save();
+  ctx.strokeStyle=col; ctx.fillStyle=col; ctx.lineWidth=1.2;
+  ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+  const a=Math.atan2(y2-y1,x2-x1);
+  for(const [px,py,aa] of [[x2,y2,a],[x1,y1,a+Math.PI]]){
+    ctx.beginPath();
+    ctx.moveTo(px,py);
+    ctx.lineTo(px-6*Math.cos(aa-0.4), py-6*Math.sin(aa-0.4));
+    ctx.lineTo(px-6*Math.cos(aa+0.4), py-6*Math.sin(aa+0.4));
+    ctx.closePath(); ctx.fill();
+  }
+  if(txt){
+    ctx.font="10px var(--font-mono),'Consolas',monospace";
+    ctx.textAlign='center'; ctx.textBaseline='bottom';
+    ctx.fillText(txt, (x1+x2)/2, Math.min(y1,y2)-5);
+  }
+  ctx.restore();
+}
+
+function dessinerSchema(){
+  const S = L.schem;
+  const pad = Math.max(8, Math.min(30, S.w*0.05, S.h*0.07));
+  const padT = L.wide ? pad+16 : pad;
+  // Décalage du montage vers la droite, exprimé en carreaux de la grille de
+  // fond (40 px). Ramené si la colonne devient trop étroite pour l'absorber.
+  const DEC = Math.min(1.5*40, Math.max(0, S.w - 2*pad - 260));
+  const x0=S.x+pad+DEC, y0=S.y+padT, w=S.w-2*pad-DEC, h=S.h-padT-pad;
+  if(w<130||h<74) return;
+  const petit = w < 320 || h < 190;
+
+  const Bx = x0 + w*0.40, Cy = y0 + h*0.56;      // séparatrice
+  // La source est reculée de 2,5 carreaux de la grille de fond : le bras
+  // source-séparatrice s'allonge d'autant. Bornée au bord du canevas pour
+  // rester entière sur les fenêtres étroites.
+  const ALLONGE = 2.5*40;
+  const Sx = Math.max(6, x0 + w*0.04 - ALLONGE);  // source
+  const M1x0 = x0 + w*0.88;                       // miroir mobile (bras 1)
+  const M2y = y0 + h*0.11;                        // miroir fixe (bras 2)
+  const Ey  = y0 + h*0.95;                        // écran
+  const demi = Math.min(24, h*0.10);
+  const CPx = Bx + w*0.16;                        // compensatrice
+
+  // déplacement de M1, exagere pour l'écran
+  const EXA = 3.4e6;                              // 5 um -> 17 px
+  const dx = Math.max(-20, Math.min(20, st.e*EXA));
+  const M1x = M1x0 + dx;
+
+  // inclinaison de M2, exagérée
+  const tilt = (st.alpha/2e-3)*0.13;
+
+  ctx.save();
+
+  // faisceaux
+  const lw = petit?2.6:3.6;
+  faisceau(Sx+14, Cy, Bx, Cy, lw, .85, true);              // source -> séparatrice
+  faisceau(Bx, Cy, M1x-2, Cy, lw*0.8, .7, true);           // bras 1 aller-retour
+  faisceau(Bx, Cy, Bx, M2y+2, lw*0.8, .7, true);           // bras 2 aller-retour
+  faisceau(Bx, Cy, Bx, Ey-10, lw, .9, true);               // sortie -> écran
+  // décalage visuel des retours
+  ctx.save(); ctx.globalAlpha=.45;
+  faisceau(Bx, Cy+5, M1x-2, Cy+5, lw*0.5, .5, true);
+  faisceau(Bx+5, Cy, Bx+5, M2y+2, lw*0.5, .5, true);
+  ctx.restore();
+
+  // séparatrice
+  ctx.save();
+  ctx.translate(Bx,Cy); ctx.rotate(-Math.PI/4);
+  ctx.fillStyle='rgba(56,196,255,.14)';
+  ctx.fillRect(-demi-6, -3.5, 2*demi+12, 7);
+  ctx.strokeStyle='rgba(56,196,255,.85)'; ctx.lineWidth=1.6;
+  ctx.strokeRect(-demi-6, -3.5, 2*demi+12, 7);
+  ctx.restore();
+
+  // compensatrice : en place, ou emplacement vide si elle est retiree
+  ctx.save();
+  ctx.translate(CPx,Cy); ctx.rotate(-Math.PI/4);
+  if(st.compensatrice){
+    ctx.fillStyle='rgba(159,176,204,.10)';
+    ctx.fillRect(-demi-2, -3, 2*demi+4, 6);
+    ctx.strokeStyle='rgba(159,176,204,.55)'; ctx.lineWidth=1.2;
+    ctx.strokeRect(-demi-2, -3, 2*demi+4, 6);
+  } else {
+    ctx.strokeStyle='rgba(255,77,109,.5)'; ctx.lineWidth=1; ctx.setLineDash([3,3]);
+    ctx.strokeRect(-demi-2, -3, 2*demi+4, 6);
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
+
+  // miroir M1 (mobile) + position de reference
+  ctx.save();
+  ctx.strokeStyle='rgba(122,138,168,.35)'; ctx.lineWidth=1; ctx.setLineDash([3,3]);
+  ctx.beginPath(); ctx.moveTo(M1x0, Cy-demi-6); ctx.lineTo(M1x0, Cy+demi+6); ctx.stroke();
+  ctx.restore();
+  miroirHachure(M1x, Cy, Math.PI/2, demi, 1);
+
+  // miroir M2 (fixe, inclinable)
+  miroirHachure(Bx, M2y, tilt, demi, 1);
+
+  // écran
+  ctx.save();
+  ctx.fillStyle='rgba(159,176,204,.12)';
+  ctx.fillRect(Bx-demi-8, Ey-8, 2*demi+16, 9);
+  ctx.strokeStyle='rgba(159,176,204,.5)'; ctx.lineWidth=1.2;
+  ctx.strokeRect(Bx-demi-8, Ey-8, 2*demi+16, 9);
+  ctx.restore();
+
+  // source
+  ctx.save();
+  const cs = couleurFaisceau(1);
+  ctx.fillStyle='rgba(9,15,30,.9)'; ctx.strokeStyle=cs; ctx.lineWidth=1.4;
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(Sx-2, Cy-11, 20, 22, 4) : ctx.rect(Sx-2, Cy-11, 20, 22);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle=cs; ctx.globalAlpha=.75;
+  ctx.beginPath(); ctx.arc(Sx+8, Cy, 5, 0, Math.PI*2); ctx.fill();
+  ctx.restore();
+
+  // cote e
+  if(!petit){
+    fleche(M1x0, Cy-demi-16, M1x, Cy-demi-16, 'rgba(249,115,22,.9)', null);
+    ctx.save();
+    ctx.font="10px var(--font-mono),'Consolas',monospace";
+    ctx.fillStyle='rgba(249,115,22,.95)'; ctx.textAlign='center'; ctx.textBaseline='bottom';
+    ctx.fillText('e = '+fmtNm(st.e), (M1x0+M1x)/2, Cy-demi-20);
+    ctx.restore();
+  }
+
+  // etiquettes
+  ctx.save();
+  ctx.font=(petit?'9px ':'10px ')+"var(--font-mono),'Consolas',monospace";
+  ctx.fillStyle='rgba(159,176,204,.9)';
+  ctx.textAlign='left'; ctx.textBaseline='middle';
+  ctx.fillText('Source', Sx-2, Cy+22);
+  ctx.textAlign='center';
+  ctx.fillText(petit?'M2':'M2  fixe / inclinable', Bx, M2y-14);
+  ctx.textAlign='right';
+  ctx.fillText(petit?'M1':'M1 mobile', M1x0+demi+2, Cy+demi+20);
+  if(petit){
+    // sous le champ etroit, l'etiquette passe à gauche de l'écran
+    ctx.textAlign='right'; ctx.fillText('Écran', Bx-demi-12, Ey-3);
+  } else {
+    ctx.textAlign='center'; ctx.fillText('Écran', Bx, Ey+12);
+  }
+  ctx.fillStyle='rgba(56,196,255,.85)';
+  ctx.textAlign='right';
+  ctx.fillText('Séparatrice 45 deg', Bx-demi-10, Cy-demi-4);
+  if(!petit){
+    ctx.fillStyle = st.compensatrice ? 'rgba(122,138,168,.8)' : 'rgba(255,77,109,.85)';
+    ctx.textAlign='left';
+    ctx.fillText(st.compensatrice?'Compensatrice':'Compensatrice retiree', CPx-demi, Cy+demi+22);
+  }
+  // bras
+  ctx.fillStyle='rgba(122,138,168,.75)'; ctx.textAlign='center';
+  if(!petit){
+    ctx.fillText('d1', (Bx+M1x0)/2, Cy+demi+6);
+    ctx.save(); ctx.translate(Bx-14,(Cy+M2y)/2); ctx.rotate(-Math.PI/2);
+    ctx.fillText('d2',0,0); ctx.restore();
+  }
+  ctx.restore();
+
+  // titre du bloc
+  ctx.save();
+  ctx.font="10px var(--font-mono),'Consolas',monospace";
+  // aligné à droite de la colonne : le coin haut-gauche appartient aux raccourcis
+  ctx.fillStyle='rgba(122,138,168,.75)'; ctx.textAlign='right'; ctx.textBaseline='top';
+  if(L.wide) ctx.fillText('SCHÉMA OPTIQUE — vue de dessus', S.x + S.w - pad, S.y + 12);
+  ctx.restore();
+
+  if(Math.abs(dx) >= 19.5){
+    ctx.save();
+    ctx.font="9px var(--font-mono),'Consolas',monospace";
+    ctx.fillStyle='rgba(251,191,36,.8)'; ctx.textAlign='center'; ctx.textBaseline='top';
+    ctx.fillText('déplacement de M1 exagere pour la lisibilité', (x0+w/2), Cy+demi+34);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/* ══════════════════════════════════════════════════════════════
+   PROFIL D'INTENSITE
+   ══════════════════════════════════════════════════════════════ */
+let profTop = null, profSig = '';
+const profCv = document.createElement('canvas');
+const profCtx = profCv.getContext('2d');
+function dessinerProfil(){
+  if(!L.prof_on) return;
+  const P = L.prof;
+  if(P.w < 120 || P.h < 40) return;
+  const wCoin = poidsCoin();
+  const n = Math.max(80, Math.round(P.w));
+  if(!profTop || profTop.length < n) profTop = new Float32Array(n+8);
+
+  ctx.save();
+  ctx.fillStyle='rgba(5,7,14,.55)';
+  ctx.strokeStyle='rgba(26,36,56,.9)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.rect(P.x,P.y,P.w,P.h); ctx.fill(); ctx.stroke();
+
+  // La courbe ne depend que des memes grandeurs que le champ : elle est
+  // tracee une fois dans un canevas hors-ecran, puis simplement recopiee.
+  const W = Math.round(P.w), H = Math.round(P.h);
+  const sig = champSig+'|'+W+'|'+H;
+  if(sig !== profSig){
+    profSig = sig;
+    if(profCv.width !== W || profCv.height !== H){ profCv.width = W; profCv.height = H; }
+    const g = profCtx;
+    g.clearRect(0,0,W,H);
+    // Un fillRect par colonne plutot qu'un trace ferme : meme rendu, sans le
+    // cout d'ouverture et de fermeture d'un chemin a chaque pixel.
+    const base = H-1, ech = H-8, dx = W/(n-1);
+    g.globalAlpha=.5;
+    for(let i=0;i<n;i++){
+      const s = (i/(n-1)-0.5)*2;         // -1..1 sur le diamètre
+      const d = wCoin>0.5 ? 2*(st.e + st.alpha*s*FIELD_W/2)
+                          : 2*st.e*Math.cos(THETA_MAX*(s<0?-s:s));
+      const q = lutIdx(d);
+      const R=LUT[q], G=LUT[q+1], B=LUT[q+2];
+      const h = ((0.299*R+0.587*G+0.114*B)/255)*ech;
+      g.fillStyle='rgb('+(R|0)+','+(G|0)+','+(B|0)+')';
+      g.fillRect(i*dx, base-h, dx+0.6, h);
+      profTop[i] = base-h;
+    }
+    g.globalAlpha=1;
+    g.fillStyle='rgba(56,196,255,.9)';
+    for(let i=0;i<n;i++) g.fillRect(i*dx, profTop[i]-1, dx+0.6, 1.6);
+  }
+  ctx.drawImage(profCv, P.x, P.y);
+
+  ctx.font="9.5px var(--font-mono),'Consolas',monospace";
+  ctx.fillStyle='rgba(122,138,168,.85)'; ctx.textAlign='left'; ctx.textBaseline='top';
+  ctx.fillText('PROFIL I(delta) le long du diamètre horizontal', P.x, P.y-13);
+  ctx.textAlign='right';
+  ctx.fillText(wCoin>0.5 ? ('i = '+fmtInterfrange()) : ('theta de -'+(THETA_MAX*180/Math.PI).toFixed(0)+' à +'+(THETA_MAX*180/Math.PI).toFixed(0)+' deg'), P.x+P.w, P.y-13);
+  ctx.restore();
+}
+
+/* ══════════════════════════════════════════════════════════════
+   FORMATS
+   ══════════════════════════════════════════════════════════════ */
+function fr(x,d){ return x.toFixed(d).replace('.', ','); }
+function fmtNm(m){
+  const nm = m*1e9;
+  if(Math.abs(nm) >= 1000) return fr(nm/1000,3)+' µm';
+  return fr(nm,0)+' nm';
+}
+function fmtInterfrange(){
+  if(st.alpha<=0) return '—';
+  const i = lambdaMoy()/(2*st.alpha);
+  if(i >= 1e-3) return fr(i*1e3,3)+' mm';
+  return fr(i*1e6,1)+' µm';
+}
+const SUP = {'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+function expoSup(x, d){
+  if(!isFinite(x) || x === 0) return '0';
+  const p = Math.floor(Math.log10(Math.abs(x)));
+  const m = x/Math.pow(10,p);
+  const exp = String(p).split('').map(c=>SUP[c]).join('');
+  return fr(m,d)+' × 10'+exp;
+}
+function fmtLc(){
+  const lc = longueurCoherence();
+  if(lc >= 1e-2) return fr(lc*100,1)+' cm';
+  if(lc >= 1e-4) return fr(lc*1e3,2)+' mm';
+  return fr(lc*1e6,2)+' µm';
+}
+</script>
+<script>
+'use strict';
+/* ══════════════════════════════════════════════════════════════
+   COMMANDES
+   ══════════════════════════════════════════════════════════════ */
+const $ = id => document.getElementById(id);
+const rE=$('r-e'), rAlpha=$('r-alpha'), rLambda=$('r-lambda'), rSweep=$('r-sweep');
+
+function majSource(nom){
+  st.source = nom;
+  document.querySelectorAll('#seg-source button').forEach(b=>b.classList.toggle('active', b.dataset.src===nom));
+  const mono = (nom==='laser');
+  // Une source non monochromatique n'a pas UNE longueur d'onde : le curseur
+  // n'a alors aucun sens et cède la place a la vue spectrale reelle.
+  rLambda.disabled = !mono;
+  rLambda.classList.toggle('masque', !mono);
+  $('lambda-vue').classList.toggle('visible', !mono);
+  $('n-lambda').textContent = mono
+    ? 'Réglable de 400 à 700 nm. Au démarrage : 440 nm. He-Ne : 632,8 nm.'
+    : (nom==='blanche'
+        ? "Aucune longueur d'onde à régler : la lampe blanche est la somme des 31 raies ci-dessus, chacune produisant son propre système de franges."
+        : "Doublet verrouillé : les deux raies D du sodium sont fixées par l'atome, à 0,6 nm l'une de l'autre. C'est leur battement qui annule le contraste tous les 0,29 mm.");
+  majSpectre();
+  dessinerLambdaVue();
+  reinitMesure();
+}
+
+/* ── Vue spectrale de la source (remplace le curseur) ────────────── */
+const lvCv = $('lambda-vue');
+const lvCtx = lvCv.getContext('2d');
+function dessinerLambdaVue(){
+  if(st.source === 'laser') return;
+  const r = lvCv.getBoundingClientRect();
+  if(r.width < 20) return;
+  const d = Math.min(window.devicePixelRatio||1, 2);
+  const W = Math.round(r.width), H = Math.round(r.height);
+  if(lvCv.width !== W*d || lvCv.height !== H*d){ lvCv.width = W*d; lvCv.height = H*d; }
+  lvCtx.setTransform(d,0,0,d,0,0);
+  lvCtx.clearRect(0,0,W,H);
+  const ml = 6, mr = 6, gw = W-ml-mr;
+  const police = "10px 'Consolas','JetBrains Mono',monospace";
+
+  if(st.source === 'blanche'){
+    const lo = BLANC_MIN, hi = BLANC_MAX;
+    const X = nm => ml + gw*(nm-lo)/(hi-lo);
+    const base = H-16, haut = H-30;
+    // fond : le spectre continu, en sourdine
+    for(let x=0;x<gw;x++){
+      const nm = lo + (hi-lo)*x/gw;
+      const c = wl2rgb(nm);
+      lvCtx.fillStyle = 'rgba('+Math.round(255*c[0])+','+Math.round(255*c[1])+','+Math.round(255*c[2])+',.13)';
+      lvCtx.fillRect(ml+x, 6, 1, base-6);
+    }
+    // les 31 raies effectivement sommees, hauteur proportionnelle au poids
+    for(let i=0;i<BLANC_N;i++){
+      const nm = lo + (hi-lo)*i/(BLANC_N-1);
+      const c = wl2rgb(nm), w = poidsBlanc(nm);
+      lvCtx.fillStyle = 'rgb('+Math.round(255*c[0])+','+Math.round(255*c[1])+','+Math.round(255*c[2])+')';
+      lvCtx.fillRect(X(nm)-1.5, base - w*haut, 3, w*haut);
+    }
+    lvCtx.strokeStyle='rgba(159,176,204,.35)'; lvCtx.lineWidth=1;
+    lvCtx.beginPath(); lvCtx.moveTo(ml,base+0.5); lvCtx.lineTo(ml+gw,base+0.5); lvCtx.stroke();
+    lvCtx.font = police; lvCtx.fillStyle='rgba(159,176,204,.85)';
+    lvCtx.textBaseline='top';
+    lvCtx.textAlign='left';   lvCtx.fillText('380 nm', ml, base+4);
+    lvCtx.textAlign='center'; lvCtx.fillText(BLANC_N+' raies sommées', ml+gw/2, base+4);
+    lvCtx.textAlign='right';  lvCtx.fillText('740 nm', ml+gw, base+4);
+  } else {
+    // doublet du sodium : fenêtre étroite pour que les deux raies se séparent
+    const lo = 588.2, hi = 590.4;
+    const X = nm => ml + gw*(nm-lo)/(hi-lo);
+    const base = H-16;
+    lvCtx.fillStyle='rgba(255,210,90,.06)'; lvCtx.fillRect(ml,6,gw,base-6);
+    lvCtx.strokeStyle='rgba(159,176,204,.35)'; lvCtx.lineWidth=1;
+    lvCtx.beginPath(); lvCtx.moveTo(ml,base+0.5); lvCtx.lineTo(ml+gw,base+0.5); lvCtx.stroke();
+    const raies = [[589.0,'D2'],[589.6,'D1']];
+    for(const [nm,nom] of raies){
+      const x = X(nm), c = wl2rgb(nm);
+      const col = 'rgb('+Math.round(255*c[0])+','+Math.round(255*c[1])+','+Math.round(255*c[2])+')';
+      lvCtx.fillStyle = col;
+      lvCtx.fillRect(x-1.5, 14, 3, base-14);
+      // cadenas : le curseur est verrouillé sur la raie
+      lvCtx.strokeStyle = col; lvCtx.lineWidth = 1.4;
+      lvCtx.beginPath(); lvCtx.arc(x, 12, 3.4, Math.PI, 0); lvCtx.stroke();
+      lvCtx.fillRect(x-5, 12, 10, 7);
+      lvCtx.font = police; lvCtx.fillStyle = col;
+      lvCtx.textAlign='center'; lvCtx.textBaseline='top';
+      lvCtx.fillText(nom, x, base+4);
+    }
+    // écart des deux raies
+    const x1 = X(589.0), x2 = X(589.6), ym = base-14;
+    lvCtx.strokeStyle='rgba(230,237,247,.55)'; lvCtx.lineWidth=1;
+    lvCtx.beginPath(); lvCtx.moveTo(x1,ym); lvCtx.lineTo(x2,ym); lvCtx.stroke();
+    for(const [px,s] of [[x1,1],[x2,-1]]){
+      lvCtx.beginPath(); lvCtx.moveTo(px,ym); lvCtx.lineTo(px+5*s,ym-3); lvCtx.lineTo(px+5*s,ym+3);
+      lvCtx.closePath(); lvCtx.fillStyle='rgba(230,237,247,.55)'; lvCtx.fill();
+    }
+    lvCtx.font = police; lvCtx.fillStyle='rgba(230,237,247,.8)';
+    lvCtx.textAlign='center'; lvCtx.textBaseline='bottom';
+    lvCtx.fillText('Δλ = 0,6 nm', (x1+x2)/2, ym-5);
+    lvCtx.fillStyle='rgba(159,176,204,.85)'; lvCtx.textBaseline='top';
+    lvCtx.textAlign='left';  lvCtx.fillText('589,0', ml, base+4);
+    lvCtx.textAlign='right'; lvCtx.fillText('589,6 nm', ml+gw, base+4);
+  }
+}
+document.querySelectorAll('#seg-source button').forEach(b=>{
+  b.addEventListener('click', ()=>majSource(b.dataset.src));
+});
+
+rE.addEventListener('input', ()=>{ st.e = (+rE.value)*1e-9; });
+rAlpha.addEventListener('input', ()=>{ st.alpha = (+rAlpha.value)*1e-6; });
+rLambda.addEventListener('input', ()=>{ st.lambda = (+rLambda.value)*1e-9; majSpectre(); reinitMesure(); });
+rSweep.addEventListener('input', ()=>{ st.sweep = +rSweep.value; });
+
+function poserE(m){
+  st.e = Math.max(-5e-6, Math.min(5e-6, m));
+  rE.value = Math.round(st.e*1e9/10)*10;
+  st.e = (+rE.value)*1e-9;
+}
+function poserAlpha(rad){
+  st.alpha = Math.max(0, Math.min(2e-3, rad));
+  rAlpha.value = Math.round(st.alpha*1e6);
+  st.alpha = (+rAlpha.value)*1e-6;
+}
+
+const PRESETS = {
+  anneaux : ()=>{ majSource('laser'); rLambda.value=632.8; st.lambda=632.8e-9; poserE(1.5e-6); poserAlpha(0); rSweep.value=0; st.sweep=0; },
+  contact : ()=>{ poserE(0); poserAlpha(0); rSweep.value=0; st.sweep=0; },
+  coin    : ()=>{ majSource('laser'); rLambda.value=632.8; st.lambda=632.8e-9; poserE(0); poserAlpha(1e-3); rSweep.value=0; st.sweep=0; },
+  sodium  : ()=>{ majSource('sodium'); poserE(2e-6); poserAlpha(0.4e-3); rSweep.value=0; st.sweep=0; },
+  blanche : ()=>{ majSource('blanche'); poserE(2.4e-6); poserAlpha(0.5e-3); rSweep.value=3; st.sweep=3; st.sweepDir=-1; }
+};
+document.querySelectorAll('[data-preset]').forEach(b=>{
+  b.addEventListener('click', ()=>{ PRESETS[b.dataset.preset](); majSpectre(); reinitMesure(); });
+});
+
+/* ══════════════════════════════════════════════════════════════
+   MODE MESURE
+   ══════════════════════════════════════════════════════════════ */
+function reinitMesure(){
+  st.mesure.started=false; st.mesure.n=0; st.mesure.e0=0; st.mesure.eLast=0;
+  st.mesure.lastOrder = 2*st.e/lambdaMoy();
+}
+$('btn-mesure').addEventListener('click', ()=>{
+  st.mesure.on = !st.mesure.on;
+  $('btn-mesure').textContent = st.mesure.on ? 'Arrêter le comptage' : 'Activer le comptage';
+  $('btn-mesure').classList.toggle('hot', st.mesure.on);
+  reinitMesure();
+});
+$('btn-mesure-reset').addEventListener('click', reinitMesure);
+
+/* ── Lame compensatrice et export ────────────────────────────────── */
+$('btn-comp').addEventListener('click', ()=>{
+  st.compensatrice = !st.compensatrice;
+  const b = $('btn-comp');
+  b.textContent = st.compensatrice ? 'Compensatrice : en place' : 'Compensatrice : retiree';
+  b.classList.toggle('active', st.compensatrice);
+  b.classList.toggle('hot', !st.compensatrice);
+  $('n-comp').textContent = st.compensatrice
+    ? "La lame compensatrice egalise les epaisseurs de verre traversees par les deux bras. Retirez-la pour voir ce qu'elle corrige."
+    : "Retiree : le bras de M1 traverse "+(EV_VERRE*1e3).toFixed(0)+" mm de verre de plus. Le supplement de marche 2e(n-1) vaut environ "
+      +fr(2*EV_VERRE*(indiceVerre(550e-9)-1)*1e3,2)+" mm, et il differe pour chaque couleur : en lumiere blanche les franges disparaissent, alors qu'une source monochromatique n'y voit qu'un dephasage.";
+  champSig = ''; profSig = '';
+});
+
+$('btn-export').addEventListener('click', ()=>{
+  const a = document.createElement('a');
+  a.download = 'michelson.png';
+  a.href = cvs.toDataURL('image/png');
+  a.click();
+});
+
+function suivreMesure(){
+  const m = st.mesure;
+  if(!m.on) return;
+  const lam = lambdaMoy();
+  const ordre = 2*st.e/lam;
+  const kPrec = Math.floor(m.lastOrder), kNow = Math.floor(ordre);
+  if(kNow !== kPrec){
+    const nFranchies = Math.abs(kNow - kPrec);
+    if(!m.started){ m.started=true; m.n=0; m.e0=st.e; m.eLast=st.e; }
+    else { m.n += nFranchies; m.eLast = st.e; }
+  }
+  m.lastOrder = ordre;
+}
+
+function majMesure(){
+  const m = st.mesure, lam = lambdaMoy();
+  const de = Math.abs(m.eLast - m.e0);
+  $('m-n').textContent = m.n;
+  $('m-de').textContent = m.started ? fmtNm(de) : '0 nm';
+  $('m-lamvrai').textContent = fr(lam*1e9,1)+' nm';
+  const vLam=$('m-lam'), vErr=$('m-err');
+  if(m.started && m.n>0){
+    const lamMes = 2*de/m.n;
+    const err = 100*(lamMes-lam)/lam;
+    vLam.textContent = fr(lamMes*1e9,1)+' nm';
+    vErr.textContent = (err>=0?'+':'')+fr(err,2)+' %';
+    const bon = Math.abs(err) <= 2;
+    vErr.classList.toggle('bad', !bon);
+    vLam.classList.toggle('bad', !bon);
+  } else {
+    vLam.textContent='—'; vErr.textContent='—';
+    vErr.classList.remove('bad'); vLam.classList.remove('bad');
+  }
+  let txt;
+  if(!m.on) txt = 'Comptage inactif. Activez, puis déplacez M1 : le chronomètre part au premier anneau avalé.';
+  else if(st.source==='blanche') txt = 'Attention : en lumière blanche les anneaux n\'existent pas au-delà de la longueur de cohérence. Utilisez une source monochromatique.';
+  else if(!m.started) txt = 'Armé. Déplacez M1 (flèches ou balayage) : le comptage démarre au premier anneau avalé au centre.';
+  else txt = 'Comptage en cours. Le départ a été pris sur un anneau exactement avalé, comme dans le protocole réel : l\'incertitude ne vient plus que de la lecture de la position du miroir (pas de 10 nm).';
+  $('m-state').textContent = txt;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   AFFICHAGES
+   ══════════════════════════════════════════════════════════════ */
+let dernierLabLaser = '';
+function majAffichages(){
+  const lam = lambdaMoy();
+  const delta = 2*st.e;                 // au centre du champ, theta = 0
+  const vis = visibilite(delta);
+  const wCoin = poidsCoin();
+
+  $('v-e').textContent = fr(st.e*1e6,3)+' µm';
+  $('v-alpha').textContent = fr(st.alpha*1e3,2)+' mrad';
+  $('v-lambda').textContent = st.source==='blanche' ? '380 – 740 nm'
+                            : st.source==='sodium'  ? '589,0 / 589,6 nm'
+                            : fr(st.lambda*1e9,1)+' nm';
+  // l'etiquette du bouton suit la longueur d'onde reglee
+  const labLaser = st.lambda>631.5e-9 && st.lambda<634e-9 ? 'He-Ne' : (fr(st.lambda*1e9,0)+' nm');
+  if(labLaser !== dernierLabLaser){ $('lbl-laser').textContent = labLaser; dernierLabLaser = labLaser; }
+  $('v-sweep').textContent = st.sweep===0 ? 'arrêt' : ('×'+st.sweep);
+
+  $('n-alpha').textContent = st.alpha<=0
+    ? 'α = 0 : miroirs parallèles, anneaux d\'égale inclinaison.'
+    : ('α = '+fr(st.alpha*1e3,2)+' mrad : coin d\'air, interfrange '+fmtInterfrange()+'.');
+
+  const dTxt = fmtNm(delta);
+  $('p-delta').textContent = dTxt;
+  $('hud-delta').textContent = dTxt;
+  $('p-delta-lam').textContent = '= '+fr(delta/lam,3)+' λ';
+
+  const p0 = 2*st.e/lam;
+  $('p-ordre').textContent = fr(p0,2);
+  $('hud-ordre').textContent = fr(p0,2);
+
+  if(wCoin>0.5){
+    $('p-count-label').textContent = 'Franges visibles';
+    $('p-count').textContent = nbFranges();
+    $('p-count-sub').textContent = 'champ de '+(FIELD_W*1e3).toFixed(0)+' mm';
+    $('hud-anneaux').textContent = nbFranges()+' fr.';
+  } else {
+    $('p-count-label').textContent = 'Anneaux visibles';
+    $('p-count').textContent = nbAnneaux();
+    $('p-count-sub').textContent = 'champ de ±'+(THETA_MAX*180/Math.PI).toFixed(0)+'°';
+    $('hud-anneaux').textContent = nbAnneaux();
+  }
+
+  $('p-interfrange').textContent = fmtInterfrange();
+
+  const vp = fr(vis*100,1)+' %';
+  $('p-vis').textContent = vp;
+  $('hud-vis').textContent = fr(vis*100,0)+' %';
+  $('p-visbar').style.width = (vis*100)+'%';
+  $('hud-visbar').style.width = (vis*100)+'%';
+  const pv = $('p-vis');
+  pv.className = 'phy-val ' + (vis>0.5?'ok':(vis>0.1?'warn':'bad'));
+  // Le contraste varie d'un point à l'autre du champ : en coin d'air comme en
+  // anneaux, delta n'est pas uniforme. On indique donc aussi le meilleur
+  // contraste effectivement présent à l'écran, sans quoi la lecture au centre
+  // annoncerait 2 % alors que des franges colorées sont bien visibles ailleurs.
+  const cmin = Math.cos(THETA_MAX), demiL = FIELD_W/2;
+  const bornes = wCoin>0.5 ? [2*(st.e-st.alpha*demiL), 2*(st.e+st.alpha*demiL)]
+                           : [2*st.e*cmin, 2*st.e];
+  const dLo = Math.min(bornes[0],bornes[1]), dHi = Math.max(bornes[0],bornes[1]);
+  const dBest = Math.max(dLo, Math.min(dHi, 0));      // delta le plus proche de 0
+  const visMax = visibilite(dBest);
+  $('p-vis-sub').textContent = st.source==='laser'
+    ? 'Source monochromatique : contraste maximal sur toute la course.'
+    : (visMax - vis > 0.05
+        ? 'Au centre du champ. Meilleur contraste présent à l\'écran : '+fr(visMax*100,0)+' %.'
+        : 'V = |Σ w exp(2iπδ/λ)| / Σ w, calcule sur le spectre réel.');
+
+  $('p-lc').textContent = fmtLc();
+  $('p-lc-sub').textContent = 'Lc = λ²/Δλ avec Δλ = '
+    + (deltaLambda()*1e9 < 0.01 ? '0,002' : fr(deltaLambda()*1e9, deltaLambda()*1e9<1?1:0)) + ' nm';
+
+  // libelle court : le titre complet figure déjà au-dessus du champ
+  let reg;
+  if(wCoin>0.5) reg = "Coin d'air";
+  else if(Math.abs(st.e)<4e-8) reg = 'Contact optique';
+  else reg = "Anneaux d'égale inclinaison";
+  if(st.source==='blanche' && vis>0.15) reg += ' · gerbe colorée';
+  $('regime-text').textContent = reg;
+
+  majMesure();
+}
+
+/* ══════════════════════════════════════════════════════════════
+   BOUCLE PRINCIPALE
+   ══════════════════════════════════════════════════════════════ */
+let tPrec = 0;
+function boucle(ts){
+  const dt = Math.min(0.05, (ts - tPrec)/1000 || 0);
+  tPrec = ts; st.t += dt;
+
+  if(st.sweep > 0){
+    const v = 0.12e-6 * st.sweep;                // m/s
+    let e = st.e + st.sweepDir*v*dt;
+    if(e > 5e-6){ e = 5e-6; st.sweepDir = -1; }
+    if(e < -5e-6){ e = -5e-6; st.sweepDir = 1; }
+    poserE(e);
+  }
+  suivreMesure();
+
+  ctx.clearRect(0,0,cw,ch);
+  dessinerSchema();
+  dessinerChamp();
+  dessinerProfil();
+  majAffichages();
+
+  if(mmActif) dessinerMM(dt);
+  if(lgActif) dessinerLIGO(dt);
+  if(pontActif) dessinerPontSagnac();
+
+  requestAnimationFrame(boucle);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   OVERLAYS ET CLAVIER
+   ══════════════════════════════════════════════════════════════ */
+const OV = { t:'ov-theorie', m:'ov-math', c:'ov-coherence', h:'ov-morley',
+             g:'ov-ligo', a:'ov-applications', s:'ov-ftir', q:'ov-quiz', '?':'ov-aide' };
+let mmActif=false, lgActif=false, pontActif=false;
+
+function fermerOverlays(){
+  document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('active'));
+  mmActif=false; lgActif=false; pontActif=false;
+}
+function ouvrirOverlay(id){
+  const cible = $(id);
+  const dejaOuvert = cible.classList.contains('active');
+  fermerOverlays();
+  if(dejaOuvert) return;
+  cible.classList.add('active');
+  if(id==='ov-morley'){ mmActif=true; redimMM(); }
+  if(id==='ov-ligo'){ lgActif=true; redimLIGO(); }
+  if(id==='ov-coherence'){ redimCoh(); dessinerCoherence(); }
+  if(id==='ov-ftir'){ if(!ft.inter) acquerirFTIR(); else dessinerFTIR(); }
+  if(id==='ov-applications'){ pontActif=true; dessinerPontSagnac(); }
+}
+document.querySelectorAll('[data-close]').forEach(b=>{
+  b.addEventListener('click', ()=>fermerOverlays());
+});
+document.querySelectorAll('.overlay').forEach(o=>{
+  o.addEventListener('mousedown', ev=>{ if(ev.target===o) fermerOverlays(); });
+});
+
+function dansChamp(el){
+  return el && (el.tagName==='INPUT' || el.tagName==='TEXTAREA' || el.tagName==='SELECT');
+}
+window.addEventListener('keydown', ev=>{
+  if(ev.key==='Escape'){ fermerOverlays(); return; }
+  if(dansChamp(ev.target)) return;
+  const k = ev.key.toLowerCase();
+  if(OV[k]){ ev.preventDefault(); ouvrirOverlay(OV[k]); return; }
+  if(ev.key==='?'){ ev.preventDefault(); ouvrirOverlay('ov-aide'); return; }
+  if(document.querySelector('.overlay.active')) return;
+
+  const pas = ev.shiftKey ? 50e-9 : 10e-9;
+  if(ev.key==='ArrowLeft'){ ev.preventDefault(); poserE(st.e - pas); }
+  else if(ev.key==='ArrowRight'){ ev.preventDefault(); poserE(st.e + pas); }
+  else if(ev.key==='ArrowUp'){ ev.preventDefault(); poserAlpha(st.alpha + (ev.shiftKey?50e-6:10e-6)); }
+  else if(ev.key==='ArrowDown'){ ev.preventDefault(); poserAlpha(st.alpha - (ev.shiftKey?50e-6:10e-6)); }
+  else if(ev.code==='Space'){ ev.preventDefault(); st.sweep = st.sweep>0?0:3; rSweep.value=st.sweep; }
+  else if(k==='r'){ PRESETS.anneaux(); majSpectre(); reinitMesure(); }
+  else if(['1','2','3','4','5'].indexOf(ev.key)>=0){
+    const noms=['anneaux','contact','coin','sodium','blanche'];
+    PRESETS[noms[+ev.key-1]](); majSpectre(); reinitMesure();
+  }
+});
+</script>
+<script>
+'use strict';
+/* ══════════════════════════════════════════════════════════════
+   COURBE DE COHÉRENCE (overlay C)
+   ══════════════════════════════════════════════════════════════ */
+const cohCv = $('coh-canvas'), cohCtx = cohCv.getContext('2d');
+let cohMode = 'blanche';
+const COH_SPEC = {
+  blanche: (()=>{ const a=[]; for(let i=0;i<BLANC_N;i++){ const nm=BLANC_MIN+(BLANC_MAX-BLANC_MIN)*i/(BLANC_N-1); a.push({lam:nm*1e-9, w:poidsBlanc(nm)}); } return a; })(),
+  sodium : [{lam:589.0e-9,w:1},{lam:589.6e-9,w:1}],
+  laser  : (()=>{ const a=[]; for(let i=0;i<21;i++) a.push({lam:(632.8 + 0.002*(i-10)/10)*1e-9, w:1}); return a; })()
+};
+const COH_RANGE = { blanche:5e-6, sodium:2e-3, laser:0.4 };
+const COH_TXT = {
+ blanche:"Lampe blanche : le contraste dépasse 50 % tant que |δ| < 0,5 µm, et devient négligeable au-delà de 3 µm. C'est pour cela qu'on ne voit qu'une poignée de franges colorées, dans une fenêtre de moins de 2 µm de part et d'autre du contact optique.",
+ sodium :"Doublet du sodium : le contraste s'annule périodiquement tous les 0,29 mm. Entre deux extinctions, environ mille franges restent parfaitement contrastées. Michelson a mesuré l'écart du doublet en relevant la position de ces extinctions.",
+ laser  :"Laser He-Ne : avec Δλ = 0,002 nm, le contraste tient sur 20 cm de différence de marche. Sur les 10 µm que couvre le réglage du miroir, il ne bouge pas d'un millieme."
+};
+function redimCoh(){
+  const r = cohCv.getBoundingClientRect();
+  const d = Math.min(window.devicePixelRatio||1,2);
+  cohCv.width=Math.max(200,Math.round(r.width*d)); cohCv.height=Math.max(120,Math.round(r.height*d));
+  cohCtx.setTransform(d,0,0,d,0,0);
+}
+function dessinerCoherence(){
+  redimCoh();
+  const d = Math.min(window.devicePixelRatio||1,2);
+  const W = cohCv.width/d, H = cohCv.height/d;
+  const ml=52, mr=16, mt=16, mb=32;
+  const gw = W-ml-mr, gh = H-mt-mb;
+  cohCtx.clearRect(0,0,W,H);
+  cohCtx.fillStyle='#020610'; cohCtx.fillRect(0,0,W,H);
+
+  const spec = COH_SPEC[cohMode], dmax = COH_RANGE[cohMode];
+
+  cohCtx.strokeStyle='rgba(26,36,56,.9)'; cohCtx.lineWidth=1;
+  cohCtx.font="9.5px 'Consolas',monospace"; cohCtx.fillStyle='rgba(122,138,168,.9)';
+  for(let i=0;i<=4;i++){
+    const y = mt+gh*i/4;
+    cohCtx.beginPath(); cohCtx.moveTo(ml,y); cohCtx.lineTo(ml+gw,y); cohCtx.stroke();
+    cohCtx.textAlign='right'; cohCtx.textBaseline='middle';
+    cohCtx.fillText((100-25*i)+' %', ml-7, y);
+  }
+  for(let i=0;i<=5;i++){
+    const x = ml+gw*i/5;
+    cohCtx.strokeStyle='rgba(26,36,56,.55)';
+    cohCtx.beginPath(); cohCtx.moveTo(x,mt); cohCtx.lineTo(x,mt+gh); cohCtx.stroke();
+    const v = dmax*i/5;
+    let lab;
+    if(dmax<1e-5) lab = (v*1e6).toFixed(1).replace('.',',')+' µm';
+    else if(dmax<1e-2) lab = (v*1e3).toFixed(1).replace('.',',')+' mm';
+    else lab = (v*100).toFixed(0)+' cm';
+    cohCtx.textAlign='center'; cohCtx.textBaseline='top';
+    cohCtx.fillText(lab, x, mt+gh+7);
+  }
+  // seuil 50 %
+  cohCtx.strokeStyle='rgba(251,191,36,.45)'; cohCtx.setLineDash([4,4]);
+  const y50 = mt+gh*0.5;
+  cohCtx.beginPath(); cohCtx.moveTo(ml,y50); cohCtx.lineTo(ml+gw,y50); cohCtx.stroke();
+  cohCtx.setLineDash([]);
+
+  const n = Math.round(gw*2);
+  cohCtx.beginPath();
+  for(let i=0;i<=n;i++){
+    const dd = dmax*i/n;
+    const v = visibiliteSpec(dd, spec);
+    const x = ml+gw*i/n, y = mt+gh*(1-v);
+    if(i===0) cohCtx.moveTo(x,y); else cohCtx.lineTo(x,y);
+  }
+  cohCtx.strokeStyle='#38c4ff'; cohCtx.lineWidth=1.8; cohCtx.stroke();
+  cohCtx.lineTo(ml+gw, mt+gh); cohCtx.lineTo(ml,mt+gh); cohCtx.closePath();
+  cohCtx.fillStyle='rgba(56,196,255,.10)'; cohCtx.fill();
+
+  cohCtx.fillStyle='rgba(159,176,204,.9)'; cohCtx.font="10px 'Consolas',monospace";
+  cohCtx.textAlign='left'; cohCtx.textBaseline='top';
+  cohCtx.fillText('VISIBILITÉ V(δ)', ml+6, mt+4);
+  cohCtx.textAlign='right';
+  cohCtx.fillText('différence de marche δ', ml+gw, mt+gh+19);
+}
+document.querySelectorAll('#coh-buttons button').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    cohMode = b.dataset.coh;
+    document.querySelectorAll('#coh-buttons button').forEach(x=>x.classList.toggle('active', x===b));
+    $('coh-note').textContent = COH_TXT[cohMode];
+    dessinerCoherence();
+  });
+});
+
+/* ══════════════════════════════════════════════════════════════
+   MICHELSON-MORLEY 1887
+   ══════════════════════════════════════════════════════════════ */
+const MM_L = 11, MM_LAM = 550e-9;
+const mmCv = $('mm-canvas'), mmCtx = mmCv.getContext('2d');
+const mm = { phi:0, v:30e3, rotation:false, bruit:[] };
+for(let i=0;i<73;i++) mm.bruit.push((Math.random()-0.5)*0.012);
+
+function mmPred(phiDeg, v){
+  const b = (v*v)/(C_LUM*C_LUM);
+  return (2*MM_L/MM_LAM)*b*Math.cos(2*phiDeg*Math.PI/180);
+}
+function redimMM(){
+  const r = mmCv.getBoundingClientRect();
+  const d = Math.min(window.devicePixelRatio||1,2);
+  mmCv.width=Math.max(240,Math.round(r.width*d)); mmCv.height=Math.max(160,Math.round(r.height*d));
+  mmCtx.setTransform(d,0,0,d,0,0);
+}
+$('mm-r-phi').addEventListener('input', ev=>{ mm.phi = +ev.target.value; mm.rotation=false; $('mm-rotate').classList.remove('active'); });
+$('mm-r-v').addEventListener('input', ev=>{ mm.v = (+ev.target.value)*1e3; });
+$('mm-rotate').addEventListener('click', ()=>{ mm.rotation=!mm.rotation; $('mm-rotate').classList.toggle('active', mm.rotation); });
+$('mm-reset').addEventListener('click', ()=>{ mm.phi=0; mm.rotation=false; $('mm-r-phi').value=0; $('mm-rotate').classList.remove('active'); });
+
+function dessinerMM(dt){
+  if(mm.rotation){ mm.phi = (mm.phi + 22*dt) % 360; $('mm-r-phi').value = Math.round(mm.phi); }
+  const d = Math.min(window.devicePixelRatio||1,2);
+  const W = mmCv.width/d, H = mmCv.height/d;
+  mmCtx.clearRect(0,0,W,H); mmCtx.fillStyle='#020610'; mmCtx.fillRect(0,0,W,H);
+
+  const gw = W*0.46;
+  // ── appareil sur le bain de mercure
+  const cx = gw*0.5, cy = H*0.44, R = Math.min(gw*0.40, H*0.29);
+  mmCtx.save();
+  mmCtx.fillStyle='rgba(159,176,204,.10)'; mmCtx.strokeStyle='rgba(159,176,204,.35)'; mmCtx.lineWidth=1.2;
+  mmCtx.beginPath(); mmCtx.arc(cx,cy,R*1.24,0,Math.PI*2); mmCtx.fill(); mmCtx.stroke();
+  mmCtx.font="9px 'Consolas',monospace"; mmCtx.fillStyle='rgba(159,176,204,.6)';
+  mmCtx.textAlign='center'; mmCtx.textBaseline='top';
+  mmCtx.fillText('bain de mercure', cx, cy+R*1.24+4);
+
+  // vent d'éther
+  mmCtx.strokeStyle='rgba(251,191,36,.45)'; mmCtx.lineWidth=1;
+  for(let i=-2;i<=2;i++){
+    const y = cy + i*R*0.42;
+    const off = (st.t*40)%26;
+    mmCtx.setLineDash([9,17]); mmCtx.lineDashOffset = -off;
+    mmCtx.beginPath(); mmCtx.moveTo(cx-R*1.5, y); mmCtx.lineTo(cx+R*1.5, y); mmCtx.stroke();
+  }
+  mmCtx.setLineDash([]);
+  // en haut : le bas du cadre est occupe par la mention encadree
+  mmCtx.fillStyle='rgba(251,191,36,.8)'; mmCtx.textAlign='left'; mmCtx.textBaseline='top';
+  mmCtx.fillText('vent d\'éther suppose  v = '+(mm.v/1e3).toFixed(0)+' km/s', 8, 18);
+
+  // bloc de grès tournant
+  mmCtx.translate(cx,cy); mmCtx.rotate(mm.phi*Math.PI/180);
+  mmCtx.fillStyle='rgba(56,196,255,.07)'; mmCtx.strokeStyle='rgba(56,196,255,.45)'; mmCtx.lineWidth=1.4;
+  mmCtx.beginPath(); mmCtx.rect(-R,-R,2*R,2*R); mmCtx.fill(); mmCtx.stroke();
+  // les deux bras, replies par réflexions multiples
+  mmCtx.strokeStyle='#38c4ff'; mmCtx.lineWidth=1.6;
+  for(let k=0;k<4;k++){
+    const o = -R*0.55 + k*R*0.36;
+    mmCtx.beginPath(); mmCtx.moveTo(-R*0.72, o); mmCtx.lineTo(R*0.72, o); mmCtx.stroke();
+  }
+  mmCtx.strokeStyle='#a855f7';
+  for(let k=0;k<4;k++){
+    const o = -R*0.55 + k*R*0.36;
+    mmCtx.beginPath(); mmCtx.moveTo(o, -R*0.72); mmCtx.lineTo(o, R*0.72); mmCtx.stroke();
+  }
+  mmCtx.fillStyle='rgba(255,255,255,.9)';
+  mmCtx.beginPath(); mmCtx.arc(0,0,3.5,0,Math.PI*2); mmCtx.fill();
+  mmCtx.restore();
+  mmCtx.font="9px 'Consolas',monospace"; mmCtx.fillStyle='rgba(159,176,204,.75)';
+  mmCtx.textAlign='center'; mmCtx.textBaseline='top';
+  mmCtx.fillText('L effectif = 11 m par réflexions multiples', cx, 6);
+
+  // ── courbes
+  const ml = gw+52, mr=14, mt=26, mb=30;
+  const cwg = W-ml-mr, chg = H-mt-mb;
+  const amp = mmPred(0, mm.v);
+  const ech = Math.max(0.45, amp*1.35);
+  mmCtx.save();
+  mmCtx.strokeStyle='rgba(26,36,56,.9)'; mmCtx.lineWidth=1;
+  mmCtx.font="9px 'Consolas',monospace"; mmCtx.fillStyle='rgba(122,138,168,.9)';
+  for(let i=0;i<=4;i++){
+    const y = mt+chg*i/4;
+    mmCtx.beginPath(); mmCtx.moveTo(ml,y); mmCtx.lineTo(ml+cwg,y); mmCtx.stroke();
+    mmCtx.textAlign='right'; mmCtx.textBaseline='middle';
+    mmCtx.fillText((ech*(1-i/2)).toFixed(2).replace('.',','), ml-6, y);
+  }
+  for(let i=0;i<=4;i++){
+    const x=ml+cwg*i/4;
+    mmCtx.strokeStyle='rgba(26,36,56,.5)';
+    mmCtx.beginPath(); mmCtx.moveTo(x,mt); mmCtx.lineTo(x,mt+chg); mmCtx.stroke();
+    mmCtx.textAlign='center'; mmCtx.textBaseline='top';
+    mmCtx.fillText((90*i)+'°', x, mt+chg+5);
+  }
+  // prédiction éther
+  mmCtx.beginPath();
+  for(let i=0;i<=180;i++){
+    const p = 360*i/180;
+    const y = mt+chg*(0.5 - mmPred(p,mm.v)/(2*ech));
+    const x = ml+cwg*i/180;
+    if(i===0) mmCtx.moveTo(x,y); else mmCtx.lineTo(x,y);
+  }
+  mmCtx.strokeStyle='#fbbf24'; mmCtx.lineWidth=1.8; mmCtx.stroke();
+  // mesure réelle
+  mmCtx.beginPath();
+  for(let i=0;i<=72;i++){
+    const y = mt+chg*(0.5 - mm.bruit[i]/(2*ech));
+    const x = ml+cwg*i/72;
+    if(i===0) mmCtx.moveTo(x,y); else mmCtx.lineTo(x,y);
+  }
+  mmCtx.strokeStyle='#22d3a4'; mmCtx.lineWidth=1.6; mmCtx.stroke();
+  // curseur
+  const xc = ml+cwg*(mm.phi/360);
+  mmCtx.strokeStyle='rgba(230,237,247,.45)'; mmCtx.setLineDash([3,3]);
+  mmCtx.beginPath(); mmCtx.moveTo(xc,mt); mmCtx.lineTo(xc,mt+chg); mmCtx.stroke();
+  mmCtx.setLineDash([]);
+  const yp = mt+chg*(0.5 - mmPred(mm.phi,mm.v)/(2*ech));
+  mmCtx.fillStyle='#fbbf24'; mmCtx.beginPath(); mmCtx.arc(xc,yp,3.5,0,Math.PI*2); mmCtx.fill();
+
+  mmCtx.font="9.5px 'Consolas',monospace"; mmCtx.textAlign='left'; mmCtx.textBaseline='top';
+  mmCtx.fillStyle='#fbbf24'; mmCtx.fillText('prédiction éther', ml+6, 6);
+  mmCtx.fillStyle='#22d3a4'; mmCtx.fillText('mesure 1887', ml+6, 17);
+  mmCtx.fillStyle='rgba(122,138,168,.85)'; mmCtx.textAlign='right';
+  mmCtx.fillText('décalage ΔN (franges)', ml+cwg, 6);
+  mmCtx.restore();
+
+  // lectures
+  const pr = mmPred(mm.phi, mm.v), b=(mm.v*mm.v)/(C_LUM*C_LUM);
+  $('mm-phi').textContent = Math.round(mm.phi)+'°';
+  $('mm-v-phi').textContent = Math.round(mm.phi)+'°';
+  $('mm-v-v').textContent = (mm.v/1e3).toFixed(0)+' km/s';
+  $('mm-beta').textContent = expoSup(b,2);
+  $('mm-pred').textContent = fr(pr,3)+' frange';
+  $('mm-mes').textContent = fr(mm.bruit[Math.round(mm.phi/5)%73],3)+' frange';
+  const amax = mmPred(0,mm.v);
+  const el = $('mm-verdict');
+  if(amax < 0.01){ el.textContent='Sous le seuil de détection'; el.className='val warn'; }
+  else { el.textContent = 'Attendu '+fr(amax,2)+' — observé < 0,01'; el.className='val bad'; }
+}
+</script>
+<script>
+'use strict';
+/* ══════════════════════════════════════════════════════════════
+   LIGO — GW150914
+   ══════════════════════════════════════════════════════════════ */
+const LG_MC = 28;          // masse de chirp, masses solaires
+const LG_L  = 4000;        // longueur des bras, m
+const LG_H0 = 1e-21;       // strain maximal
+const LG_TAU0 = 0.25;      // debut de la sequence, s avant coalescence
+const LG_RING_F = 250;     // fréquence du ringdown, Hz
+
+const lgCv = $('ligo-canvas'), lgCtx = lgCv.getContext('2d');
+const lg = { tau:LG_TAU0, play:true, speed:3, phase:0, trace:[], ring:0 };
+
+function lgFreq(tau){
+  if(tau <= 1e-4) tau = 1e-4;
+  return 134 * Math.pow(1.21/LG_MC, 5/8) * Math.pow(1/tau, 3/8);
+}
+function lgStrain(tau){
+  // h proportionnel à f^(2/3), normalise pour valoir LG_H0 à la coalescence
+  const fmax = lgFreq(1e-4);
+  return LG_H0 * Math.pow(lgFreq(tau)/fmax, 2/3);
+}
+function lgSeparation(tau){
+  // séparation orbitale : f_orbitale = f_onde/2, 3e loi de Kepler
+  const Msol = 1.98892e30, G = 6.674e-11;
+  const M = 65*Msol;
+  const forb = lgFreq(tau)/2;
+  return Math.pow(G*M/(4*Math.PI*Math.PI*forb*forb), 1/3);
+}
+function redimLIGO(){
+  const r = lgCv.getBoundingClientRect();
+  const d = Math.min(window.devicePixelRatio||1,2);
+  lgCv.width=Math.max(240,Math.round(r.width*d)); lgCv.height=Math.max(180,Math.round(r.height*d));
+  lgCtx.setTransform(d,0,0,d,0,0);
+}
+$('lg-play').addEventListener('click', ()=>{
+  lg.play=!lg.play;
+  $('lg-play').textContent = lg.play ? 'Pause' : 'Reprendre';
+  $('lg-play').classList.toggle('active', lg.play);
+});
+$('lg-replay').addEventListener('click', ()=>{ lg.tau=LG_TAU0; lg.phase=0; lg.trace=[]; lg.ring=0; lg.play=true; $('lg-play').textContent='Pause'; $('lg-play').classList.add('active'); });
+$('lg-r-speed').addEventListener('input', ev=>{
+  lg.speed = +ev.target.value;
+  $('lg-v-speed').textContent = '1/'+(Math.round(120/lg.speed));
+});
+
+function dessinerLIGO(dt){
+  const d = Math.min(window.devicePixelRatio||1,2);
+  const W = lgCv.width/d, H = lgCv.height/d;
+
+  if(lg.play){
+    const ral = lg.speed/120;              // ralenti
+    const dtr = dt*ral;
+    if(lg.ring>0){
+      lg.ring += dtr;
+      lg.phase += 2*Math.PI*LG_RING_F*dtr;
+      if(lg.ring > 0.02){ lg.tau=LG_TAU0; lg.phase=0; lg.trace=[]; lg.ring=0; }
+    } else {
+      lg.phase += 2*Math.PI*lgFreq(lg.tau)*dtr;
+      lg.tau -= dtr;
+      if(lg.tau <= 1e-4){ lg.tau=1e-4; lg.ring=1e-6; }
+    }
+    const h = lg.ring>0
+      ? LG_H0*Math.exp(-lg.ring/0.004)*Math.cos(lg.phase)
+      : lgStrain(lg.tau)*Math.cos(lg.phase);
+    lg.trace.push(h);
+    if(lg.trace.length > 900) lg.trace.shift();
+  }
+
+  lgCtx.clearRect(0,0,W,H); lgCtx.fillStyle='#020610'; lgCtx.fillRect(0,0,W,H);
+
+  const hNow = lg.trace.length ? lg.trace[lg.trace.length-1] : 0;
+  const hAmp = lg.ring>0 ? LG_H0*Math.exp(-lg.ring/0.004) : lgStrain(lg.tau);
+
+  // ── interféromètre, vue de dessus (haut gauche)
+  const bw = W*0.44, bh = H*0.54;
+  const ox = bw*0.42, oy = bh*0.62;
+  const arm = Math.min(bw*0.34, bh*0.40);
+  const EXA_AFF = 0.16;                     // amplitude d'écran pour h = 1e-21
+  const s = (hNow/LG_H0)*EXA_AFF;
+  lgCtx.save();
+  lgCtx.strokeStyle='rgba(56,196,255,.75)'; lgCtx.lineWidth=2.2; lgCtx.lineCap='round';
+  lgCtx.beginPath(); lgCtx.moveTo(ox,oy); lgCtx.lineTo(ox+arm*(1+s), oy); lgCtx.stroke();
+  lgCtx.strokeStyle='rgba(168,85,247,.75)';
+  lgCtx.beginPath(); lgCtx.moveTo(ox,oy); lgCtx.lineTo(ox, oy-arm*(1-s)); lgCtx.stroke();
+  lgCtx.fillStyle='rgba(230,237,247,.9)';
+  lgCtx.fillRect(ox+arm*(1+s)-2, oy-9, 4, 18);
+  lgCtx.fillRect(ox-9, oy-arm*(1-s)-2, 18, 4);
+  lgCtx.save(); lgCtx.translate(ox,oy); lgCtx.rotate(-Math.PI/4);
+  lgCtx.strokeStyle='rgba(56,196,255,.9)'; lgCtx.lineWidth=1.6;
+  lgCtx.beginPath(); lgCtx.moveTo(-9,0); lgCtx.lineTo(9,0); lgCtx.stroke();
+  lgCtx.restore();
+  lgCtx.font="9px 'Consolas',monospace"; lgCtx.fillStyle='rgba(159,176,204,.85)';
+  lgCtx.textAlign='center'; lgCtx.textBaseline='top';
+  lgCtx.fillText('bras X — 4 km', ox+arm*0.55, oy+11);
+  lgCtx.save(); lgCtx.translate(ox-13, oy-arm*0.55); lgCtx.rotate(-Math.PI/2);
+  lgCtx.fillText('bras Y — 4 km', 0, 0); lgCtx.restore();
+  lgCtx.textAlign='left'; lgCtx.textBaseline='top';
+  lgCtx.fillStyle='rgba(122,138,168,.8)';
+  lgCtx.fillText('INTERFÉROMÈTRE', 8, 6);
+  lgCtx.restore();
+
+  // ── spirale des deux trous noirs (haut droite)
+  const sx = W*0.72, sy = bh*0.55, sR = Math.min(W*0.20, bh*0.40);
+  lgCtx.save();
+  const sepR = sR * Math.min(1, Math.pow(lg.tau/LG_TAU0, 0.28));
+  lgCtx.strokeStyle='rgba(168,85,247,.22)'; lgCtx.lineWidth=1;
+  lgCtx.beginPath();
+  for(let i=0;i<=260;i++){
+    const a = i*0.09;
+    const rr = sepR*Math.pow(1 - i/300, 0.28);
+    const x = sx + rr*Math.cos(a), y = sy + rr*Math.sin(a)*0.45;
+    if(i===0) lgCtx.moveTo(x,y); else lgCtx.lineTo(x,y);
+  }
+  lgCtx.stroke();
+  const ang = lg.phase/2;
+  for(const [sg,col,rad] of [[1,'#38c4ff',7],[-1,'#f97316',6.2]]){
+    const x = sx + sg*sepR*Math.cos(ang), y = sy + sg*sepR*Math.sin(ang)*0.45;
+    const gr = lgCtx.createRadialGradient(x,y,0,x,y,rad*2.4);
+    gr.addColorStop(0,col); gr.addColorStop(1,'rgba(0,0,0,0)');
+    lgCtx.fillStyle=gr; lgCtx.beginPath(); lgCtx.arc(x,y,rad*2.4,0,Math.PI*2); lgCtx.fill();
+    lgCtx.fillStyle='#05070e'; lgCtx.beginPath(); lgCtx.arc(x,y,rad*0.55,0,Math.PI*2); lgCtx.fill();
+  }
+  lgCtx.font="9px 'Consolas',monospace"; lgCtx.fillStyle='rgba(122,138,168,.8)';
+  lgCtx.textAlign='center'; lgCtx.textBaseline='top';
+  lgCtx.fillText(lg.ring>0?'RINGDOWN — trou noir final 62 M☉':'36 M☉  +  29 M☉', sx, sy+sR*0.62);
+  lgCtx.restore();
+
+  // ── forme d'onde (bas)
+  const wl=48, wr=14, wt=bh+16, wb=36;   // wb laisse la place à la mention d'exagération
+  const gw2 = W-wl-wr, gh2 = H-wt-wb;
+  lgCtx.save();
+  lgCtx.strokeStyle='rgba(26,36,56,.9)'; lgCtx.lineWidth=1;
+  lgCtx.strokeRect(wl,wt,gw2,gh2);
+  const midY = wt+gh2/2;
+  lgCtx.strokeStyle='rgba(26,36,56,.7)';
+  lgCtx.beginPath(); lgCtx.moveTo(wl,midY); lgCtx.lineTo(wl+gw2,midY); lgCtx.stroke();
+  lgCtx.beginPath();
+  const nT = lg.trace.length;
+  for(let i=0;i<nT;i++){
+    const x = wl + gw2*i/900;
+    const y = midY - (lg.trace[i]/(LG_H0*1.25))*(gh2/2-3);
+    if(i===0) lgCtx.moveTo(x,y); else lgCtx.lineTo(x,y);
+  }
+  lgCtx.strokeStyle='#22d3a4'; lgCtx.lineWidth=1.4; lgCtx.stroke();
+  lgCtx.font="9px 'Consolas',monospace"; lgCtx.fillStyle='rgba(122,138,168,.85)';
+  lgCtx.textAlign='left'; lgCtx.textBaseline='top';
+  lgCtx.fillText('h(t) — chirp 35 → 250 Hz puis ringdown', wl+5, wt+4);
+  lgCtx.textAlign='right'; lgCtx.textBaseline='middle';
+  lgCtx.fillText('+1e-21', wl-5, wt+4);
+  lgCtx.fillText('-1e-21', wl-5, wt+gh2-4);
+  lgCtx.restore();
+
+  // ── figure d'interférence, reaction (bandeau bas droite)
+  const fx = wl+gw2-92, fy = wt+gh2-30;
+  lgCtx.save();
+  for(let i=0;i<86;i++){
+    const u = (i/86-0.5)*4*Math.PI;
+    const ph = u + (hNow/LG_H0)*3.2;
+    const I = Math.pow(Math.cos(ph/2),2);
+    lgCtx.fillStyle='rgba('+Math.round(60+195*I)+','+Math.round(120+135*I)+',255,.85)';
+    lgCtx.fillRect(fx+i, fy, 1.2, 20);
+  }
+  lgCtx.strokeStyle='rgba(56,196,255,.35)'; lgCtx.lineWidth=1;
+  lgCtx.strokeRect(fx,fy,86,20);
+  lgCtx.restore();
+
+  // lectures
+  const f = lg.ring>0 ? LG_RING_F : lgFreq(lg.tau);
+  $('lg-tau').textContent = lg.ring>0 ? 'coalescence' : fr(lg.tau,3)+' s';
+  $('lg-f').textContent = Math.round(f)+' Hz';
+  $('lg-h').textContent = fr(hAmp*1e22,1)+' × 10⁻²²';
+  $('lg-dl').textContent = fr(hAmp*LG_L*1e18,2)+' × 10⁻¹⁸ m';
+  $('lg-sep').textContent = lg.ring>0 ? 'fusionnes' : Math.round(lgSeparation(lg.tau)/1000)+' km';
+  const ph=$('lg-phase');
+  ph.textContent = lg.ring>0 ? 'Ringdown' : (lg.tau<0.02 ? 'Fusion imminente' : 'Spirale');
+  ph.className = 'val ' + (lg.ring>0 ? 'warn' : (lg.tau<0.02?'bad':'ok'));
+}
+
+/* ══════════════════════════════════════════════════════════════
+   PONT MICHELSON / SAGNAC
+   La meme difference de marche, obtenue de deux facons differentes.
+   ══════════════════════════════════════════════════════════════ */
+const pontCv = $('pont-canvas'), pontCtx = pontCv.getContext('2d');
+const pont = { delta: 633e-9 };
+const PONT_LAM = 632.8e-9;
+const PONT_AIRE = 0.01;              // aire du circuit Sagnac, m2 (10 cm x 10 cm)
+
+function dessinerPontSagnac(){
+  const r = pontCv.getBoundingClientRect();
+  if(r.width < 20) return;
+  const d = Math.min(window.devicePixelRatio||1,2);
+  pontCv.width = Math.round(r.width*d); pontCv.height = Math.round(r.height*d);
+  pontCtx.setTransform(d,0,0,d,0,0);
+  const W = pontCv.width/d, H = pontCv.height/d;
+  const g = pontCtx;
+  g.clearRect(0,0,W,H); g.fillStyle='#020610'; g.fillRect(0,0,W,H);
+
+  const demi = W/2;
+  g.strokeStyle='rgba(26,36,56,.9)'; g.lineWidth=1;
+  g.beginPath(); g.moveTo(demi,10); g.lineTo(demi,H-10); g.stroke();
+
+  const dlt = pont.delta;
+  // grandeurs equivalentes dans les deux appareils
+  const e = dlt/2;                                   // Michelson : delta = 2e
+  const om = dlt*C_LUM/(4*PONT_AIRE);                // Sagnac  : delta = 4 A Omega / c
+
+  g.font="10px 'Consolas',monospace"; g.textAlign='center'; g.textBaseline='top';
+  g.fillStyle='#38c4ff'; g.fillText('MICHELSON', demi/2, 8);
+  g.fillStyle='#a855f7'; g.fillText('SAGNAC', demi+demi/2, 8);
+
+  // ── schemas symboliques
+  const cy = 74, br = Math.min(demi*0.20, 42);
+  // Michelson : deux bras, le miroir mobile decale
+  g.save(); g.translate(demi/2, cy);
+  g.strokeStyle='rgba(56,196,255,.8)'; g.lineWidth=1.6;
+  const dec = Math.min(10, e*4e6);
+  g.beginPath(); g.moveTo(0,0); g.lineTo(br+dec,0); g.moveTo(0,0); g.lineTo(0,-br); g.stroke();
+  g.fillStyle='#e6edf7'; g.fillRect(br+dec-1.5,-9,3,18); g.fillRect(-9,-br-1.5,18,3);
+  g.strokeStyle='rgba(122,138,168,.5)'; g.setLineDash([2,2]);
+  g.beginPath(); g.moveTo(br,-11); g.lineTo(br,11); g.stroke(); g.setLineDash([]);
+  g.save(); g.rotate(-Math.PI/4); g.strokeStyle='rgba(56,196,255,.9)';
+  g.beginPath(); g.moveTo(-8,0); g.lineTo(8,0); g.stroke(); g.restore();
+  g.restore();
+  // Sagnac : un circuit ferme qui tourne
+  g.save(); g.translate(demi+demi/2, cy);
+  g.strokeStyle='rgba(168,85,247,.8)'; g.lineWidth=1.6;
+  g.beginPath(); g.rect(-br,-br*0.8,2*br,1.6*br); g.stroke();
+  const a0 = st.t*1.6;
+  for(const sgn of [1,-1]){
+    g.strokeStyle = sgn>0 ? 'rgba(255,77,109,.9)' : 'rgba(56,196,255,.9)';
+    g.beginPath(); g.arc(0,0, br*0.52, a0*sgn, a0*sgn+2.1); g.stroke();
+    const ae = a0*sgn+2.1;
+    g.beginPath();
+    g.arc(br*0.52*Math.cos(ae), br*0.52*Math.sin(ae), 2.4, 0, Math.PI*2);
+    g.fillStyle = sgn>0 ? 'rgba(255,77,109,.9)' : 'rgba(56,196,255,.9)'; g.fill();
+  }
+  g.restore();
+
+  // ── grandeur a regler dans chaque appareil
+  g.font="10.5px 'Consolas',monospace"; g.textAlign='center'; g.textBaseline='top';
+  g.fillStyle='rgba(159,176,204,.9)';
+  g.fillText('miroir deplace de', demi/2, cy+br+14);
+  g.fillStyle='#38c4ff'; g.font="12px 'Consolas',monospace";
+  g.fillText('e = '+fmtNm(e), demi/2, cy+br+28);
+  g.font="10.5px 'Consolas',monospace"; g.fillStyle='rgba(159,176,204,.9)';
+  g.fillText('appareil tournant a', demi+demi/2, cy+br+14);
+  g.fillStyle='#a855f7'; g.font="12px 'Consolas',monospace";
+  g.fillText('Ω = '+fr(om,1)+' rad/s', demi+demi/2, cy+br+28);
+  g.font="9.5px 'Consolas',monospace"; g.fillStyle='rgba(122,138,168,.8)';
+  g.fillText('δ = 2e', demi/2, cy+br+46);
+  g.fillText('δ = 4AΩ/c   (A = 100 cm²)', demi+demi/2, cy+br+46);
+  // l'ecart des ordres de grandeur est le vrai enseignement de la comparaison
+  g.fillStyle='rgba(251,191,36,.85)';
+  g.fillText('un quart de micron', demi/2, cy+br+60);
+  g.fillText(fr(om*60/(2*Math.PI)/1000,0)+' 000 tr/min : Sagnac est mille fois moins sensible', demi+demi/2, cy+br+60);
+  g.fillStyle='rgba(122,138,168,.7)';
+  g.fillText('d\'ou les bobines de fibre : A effectif de centaines de m²', demi+demi/2, cy+br+72);
+
+  // ── la meme figure d'interference des deux cotes
+  const fy = H-46, fh = 30;
+  for(const [x0,w0] of [[14, demi-28],[demi+14, demi-28]]){
+    for(let i=0;i<w0;i++){
+      const u = (i/w0-0.5)*6*Math.PI;
+      const I = Math.pow(Math.sin(Math.PI*dlt/PONT_LAM + u/2), 2);
+      const c = wl2rgb(PONT_LAM*1e9);
+      const k = Math.pow(I, 1/1.9);
+      g.fillStyle='rgb('+Math.round(255*c[0]*k)+','+Math.round(255*c[1]*k)+','+Math.round(255*c[2]*k)+')';
+      g.fillRect(x0+i, fy, 1.2, fh);
+    }
+    g.strokeStyle='rgba(56,196,255,.3)'; g.lineWidth=1; g.strokeRect(x0,fy,w0,fh);
+  }
+  g.font="9.5px 'Consolas',monospace"; g.fillStyle='rgba(122,138,168,.85)';
+  g.textAlign='center'; g.textBaseline='bottom';
+  g.fillText('figure identique', demi/2, fy-4);
+  g.fillText('figure identique', demi+demi/2, fy-4);
+}
+$('pont-r').addEventListener('input', ev=>{
+  pont.delta = (+ev.target.value)*1e-9;
+  $('pont-v').textContent = fmtNm(pont.delta);
+  dessinerPontSagnac();
+});
+
+/* ══════════════════════════════════════════════════════════════
+   SPECTROSCOPIE PAR TRANSFORMEE DE FOURIER
+   ══════════════════════════════════════════════════════════════ */
+const ftCvI = $('ftir-inter'), ftCtxI = ftCvI.getContext('2d');
+const ftCvS = $('ftir-spec'),  ftCtxS = ftCvS.getContext('2d');
+const ft = { course:0.5e-3, src:'sodium', inter:null, spec:null, lam:null, ms:0, pas:0 };
+const FT_PAS = 150e-9;            // pas d'echantillonnage : Nyquist jusqu'a 300 nm
+const FT_BINS = 320;
+
+/* Intensite totale de la source pour une difference de marche donnee.
+   C'est la meme physique que le rendu du champ, sommee sur le spectre. */
+function intensiteInterferogramme(delta, spec){
+  let I = 0, W = 0;
+  for(const s of spec){
+    I += s.w * intensiteMono(delta + decalageCompensatrice(s.lam), s.lam);
+    W += s.w;
+  }
+  return I/W;
+}
+
+function spectreDe(nom){
+  if(nom==='blanche'){ const a=[]; for(let i=0;i<BLANC_N;i++){
+      const nm=BLANC_MIN+(BLANC_MAX-BLANC_MIN)*i/(BLANC_N-1); a.push({lam:nm*1e-9,w:poidsBlanc(nm)}); } return a; }
+  if(nom==='sodium') return [{lam:589.0e-9,w:1},{lam:589.6e-9,w:1}];
+  return [{lam:st.lambda,w:1}];
+}
+
+/* Transformee de Fourier rapide, sur place, longueur puissance de deux. */
+function fft(re, im){
+  const n = re.length;
+  for(let i=1, j=0; i<n; i++){
+    let bit = n>>1;
+    for(; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if(i < j){ let t=re[i]; re[i]=re[j]; re[j]=t; t=im[i]; im[i]=im[j]; im[j]=t; }
+  }
+  for(let len=2; len<=n; len<<=1){
+    const ang = -2*Math.PI/len, wr = Math.cos(ang), wi = Math.sin(ang);
+    const demi = len>>1;
+    for(let i=0;i<n;i+=len){
+      let cr=1, ci=0;
+      for(let k=0;k<demi;k++){
+        const ur=re[i+k], ui=im[i+k];
+        const xr=re[i+k+demi], xi=im[i+k+demi];
+        const vr=xr*cr - xi*ci, vi=xr*ci + xi*cr;
+        re[i+k]=ur+vr; im[i+k]=ui+vi;
+        re[i+k+demi]=ur-vr; im[i+k+demi]=ui-vi;
+        const ncr=cr*wr-ci*wi; ci=cr*wi+ci*wr; cr=ncr;
+      }
+    }
+  }
+}
+
+function acquerirFTIR(){
+  const t0 = performance.now();
+  const spec = spectreDe(ft.src);
+  const pas = FT_PAS;
+  const M = Math.max(32, Math.min(14000, Math.round(ft.course/pas)));   // points enregistres
+  ft.pas = pas;
+
+  // 1. enregistrement de l'interferogramme, puis suppression du continu
+  const I = new Float64Array(M);
+  let moy = 0;
+  for(let k=0;k<M;k++){ I[k] = intensiteInterferogramme(k*pas, spec); moy += I[k]; }
+  moy /= M;
+  for(let k=0;k<M;k++) I[k] -= moy;
+
+  // 2. l'interferogramme est pair : on le prolonge symetriquement autour de
+  //    delta = 0, on l'apodise (fenetre de Hann, comme tout spectrometre reel,
+  //    pour supprimer les ondulations du bord d'enregistrement), puis on
+  //    complete par des zeros jusqu'a une puissance de deux. Le remplissage
+  //    par des zeros n'ajoute aucune information : la resolution reste fixee
+  //    par la course, 1/delta_max.
+  let N = 1; while(N < 4*M) N <<= 1;
+  N = Math.min(N, 65536);
+  const re = new Float64Array(N), im = new Float64Array(N);
+  for(let k=0;k<M;k++){
+    const apod = 0.5 + 0.5*Math.cos(Math.PI*k/M);
+    const v = I[k]*apod;
+    re[k] = v;
+    if(k>0) re[N-k] = v;
+  }
+  fft(re, im);
+
+  // 3. lecture des raies : le bin j correspond au nombre d'onde j/(N.pas)
+  const lamA = 380e-9, lamB = 760e-9;
+  const jMin = Math.max(1, Math.ceil(N*pas/lamB)), jMax = Math.min(N>>1, Math.floor(N*pas/lamA));
+  const nb = jMax - jMin + 1;
+  const S = new Float64Array(nb), LAM = new Float64Array(nb);
+  let mx = 0;
+  for(let j=jMin;j<=jMax;j++){
+    const v = Math.sqrt(re[j]*re[j] + im[j]*im[j]);
+    const i = j - jMin;
+    S[i] = v; LAM[i] = N*pas/j;                    // lambda = 1/sigma
+    if(v > mx) mx = v;
+  }
+  if(mx>0) for(let i=0;i<nb;i++) S[i] /= mx;
+
+  ft.inter = I; ft.spec = S; ft.lam = LAM; ft.nb = nb;
+  ft.ms = performance.now()-t0;
+  dessinerFTIR();
+  majNoteFTIR(spec);
+}
+
+/* Maxima locaux du spectre reconstruit, position affinee par interpolation
+   parabolique sur les trois points voisins. */
+function picsFTIR(){
+  const p = [];
+  for(let i=1;i<ft.nb-1;i++){
+    const a=ft.spec[i-1], b=ft.spec[i], c=ft.spec[i+1];
+    if(b>0.35 && b>=a && b>=c){
+      const den = a - 2*b + c;
+      const dec = den!==0 ? 0.5*(a-c)/den : 0;
+      const lam = ft.lam[i] + dec*(ft.lam[i+1]-ft.lam[i-1])/2;
+      p.push(lam*1e9);
+      i += 1;
+    }
+  }
+  return p.sort((x,y)=>x-y);
+}
+
+function majNoteFTIR(spec){
+  const dsig = 1/ft.course;                       // m^-1
+  const lam0 = ft.src==='sodium' ? 589.3e-9 : (ft.src==='blanche' ? 550e-9 : st.lambda);
+  const dlam = lam0*lam0*dsig;
+  $('ftir-res').textContent = fr(dlam*1e9,3)+' nm à '+fr(lam0*1e9,0)+' nm';
+  const fusion = picsFTIR();
+  let txt = 'Acquisition sur '+fr(ft.course*1e3,3)+' mm de course, '
+          + Math.round(ft.course/ft.pas)+' points, calcul en '+ft.ms.toFixed(0)+' ms. ';
+  if(ft.src==='sodium'){
+    if(fusion.length>=2){
+      const ec = Math.abs(fusion[fusion.length-1]-fusion[0]);
+      txt += 'Deux raies séparées, à '+fusion.map(p=>fr(p,1)).join(' et ')+' nm, soit un écart mesuré de '
+           + fr(ec,2)+' nm (valeur vraie 0,60 nm). La course dépasse λ²/Δλ = 0,58 mm.';
+    } else {
+      txt += 'Une seule raie : la résolution ('+fr(dlam*1e9,2)+' nm) ne suffit pas à séparer les deux raies distantes de 0,60 nm. '
+           + 'Allongez la course au-delà de 0,58 mm.';
+    }
+  } else if(ft.src==='blanche'){
+    txt += "L'interférogramme se réduit à une bouffée de quelques micromètres autour de δ = 0 : le spectre reconstruit est une large bosse couvrant tout le visible.";
+  } else {
+    txt += 'Raie unique reconstruite à '+(fusion.length?fr(fusion[0],1):'—')+' nm (source réglée sur '+fr(st.lambda*1e9,1)+' nm).';
+  }
+  $('ftir-note').textContent = txt;
+}
+
+function redimFT(cv,c){
+  const r = cv.getBoundingClientRect();
+  const d = Math.min(window.devicePixelRatio||1,2);
+  cv.width = Math.max(200,Math.round(r.width*d)); cv.height = Math.max(100,Math.round(r.height*d));
+  c.setTransform(d,0,0,d,0,0);
+  return [cv.width/d, cv.height/d];
+}
+
+function dessinerFTIR(){
+  if(!ft.inter) return;
+  // ── interferogramme
+  let [W,H] = redimFT(ftCvI, ftCtxI);
+  const g = ftCtxI;
+  g.clearRect(0,0,W,H); g.fillStyle='#020610'; g.fillRect(0,0,W,H);
+  const ml=54, mr=14, mt=14, mb=26, gw=W-ml-mr, gh=H-mt-mb, mid=mt+gh/2;
+  g.strokeStyle='rgba(26,36,56,.9)'; g.lineWidth=1;
+  g.strokeRect(ml,mt,gw,gh);
+  g.beginPath(); g.moveTo(ml,mid); g.lineTo(ml+gw,mid); g.stroke();
+  const N = ft.inter.length;
+  let amp=0; for(let k=0;k<N;k++) amp=Math.max(amp,Math.abs(ft.inter[k]));
+  if(amp<=0) amp=1;
+  g.beginPath();
+  for(let x=0;x<gw;x++){
+    // on prend l'extremum sur l'intervalle : le trace reste lisible meme
+    // quand il y a bien plus de franges que de pixels
+    const k0=Math.floor(N*x/gw), k1=Math.max(k0+1,Math.floor(N*(x+1)/gw));
+    let hi=-1e9; for(let k=k0;k<k1&&k<N;k++) if(ft.inter[k]>hi) hi=ft.inter[k];
+    const y = mid - (hi/amp)*(gh/2-2);
+    if(x===0) g.moveTo(ml+x,y); else g.lineTo(ml+x,y);
+  }
+  g.strokeStyle='#38c4ff'; g.lineWidth=1.2; g.stroke();
+  g.beginPath();
+  for(let x=0;x<gw;x++){
+    const k0=Math.floor(N*x/gw), k1=Math.max(k0+1,Math.floor(N*(x+1)/gw));
+    let lo=1e9; for(let k=k0;k<k1&&k<N;k++) if(ft.inter[k]<lo) lo=ft.inter[k];
+    const y = mid - (lo/amp)*(gh/2-2);
+    if(x===0) g.moveTo(ml+x,y); else g.lineTo(ml+x,y);
+  }
+  g.stroke();
+  g.font="9.5px 'Consolas',monospace"; g.fillStyle='rgba(122,138,168,.9)';
+  g.textAlign='right'; g.textBaseline='middle'; g.fillText('I(δ)', ml-6, mid);
+  g.textAlign='left';  g.textBaseline='top';  g.fillText('δ = 0', ml+2, mt+gh+5);
+  g.textAlign='right'; g.fillText(fr(ft.course*1e3,3)+' mm', ml+gw, mt+gh+5);
+
+  // ── spectre reconstruit
+  [W,H] = redimFT(ftCvS, ftCtxS);
+  const s = ftCtxS;
+  s.clearRect(0,0,W,H); s.fillStyle='#020610'; s.fillRect(0,0,W,H);
+  const ml2=54, gw2=W-ml2-14, mt2=14, gh2=H-mt2-30;
+  s.strokeStyle='rgba(26,36,56,.9)'; s.lineWidth=1; s.strokeRect(ml2,mt2,gw2,gh2);
+  const lamA=380, lamB=760;
+  const X = nm => ml2 + gw2*(nm-lamA)/(lamB-lamA);
+  // le nombre de bins depend de la course : on trace le maximum par pixel
+  const parPix = new Float64Array(Math.max(1,Math.ceil(gw2)));
+  for(let i=0;i<ft.nb;i++){
+    const nm = ft.lam[i]*1e9;
+    if(nm<lamA||nm>lamB) continue;
+    const px = Math.round(X(nm)-ml2);
+    if(px>=0 && px<parPix.length && ft.spec[i]>parPix[px]) parPix[px] = ft.spec[i];
+  }
+  for(let px=0;px<parPix.length;px++){
+    if(parPix[px]<=0) continue;
+    const nm = lamA + (lamB-lamA)*px/gw2;
+    const c = wl2rgb(nm);
+    const h = parPix[px]*(gh2-4);
+    s.fillStyle='rgb('+Math.round(255*c[0])+','+Math.round(255*c[1])+','+Math.round(255*c[2])+')';
+    s.fillRect(ml2+px, mt2+gh2-h, 1.6, h);
+  }
+  s.font="9.5px 'Consolas',monospace"; s.fillStyle='rgba(122,138,168,.9)';
+  s.textBaseline='top';
+  for(let nm=400;nm<=750;nm+=50){
+    s.strokeStyle='rgba(26,36,56,.6)';
+    s.beginPath(); s.moveTo(X(nm),mt2); s.lineTo(X(nm),mt2+gh2); s.stroke();
+    s.textAlign='center'; s.fillText(nm, X(nm), mt2+gh2+5);
+  }
+  s.textAlign='right'; s.textBaseline='middle';
+  s.fillStyle='rgba(122,138,168,.9)'; s.fillText('S(λ)', ml2-6, mt2+gh2/2);
+  s.textAlign='center'; s.textBaseline='top';
+  s.fillText('longueur d\'onde (nm)', ml2+gw2/2, mt2+gh2+16);
+
+  // ── agrandissement autour de la raie principale : sur un axe couvrant tout
+  // le visible, un dedoublement de 0,6 nm est sous-pixel. L'encart le montre.
+  let iMax=0; for(let i=0;i<ft.nb;i++) if(ft.spec[i]>ft.spec[iMax]) iMax=i;
+  const nm0 = ft.lam[iMax]*1e9;
+  const demiF = 1.6;                                   // fenetre +/- 1,6 nm
+  const bw = Math.min(210, gw2*0.42), bh = gh2*0.52;
+  const bx = ml2+gw2-bw-8, by = mt2+8;
+  s.fillStyle='rgba(5,7,14,.92)'; s.fillRect(bx,by,bw,bh);
+  s.strokeStyle='rgba(232,121,249,.45)'; s.lineWidth=1; s.strokeRect(bx,by,bw,bh);
+  const Xz = nm => bx + bw*(nm-(nm0-demiF))/(2*demiF);
+  let vu = 0;
+  for(let i=0;i<ft.nb;i++){
+    const nm = ft.lam[i]*1e9;
+    if(nm < nm0-demiF || nm > nm0+demiF) continue;
+    const c = wl2rgb(nm), h = ft.spec[i]*(bh-18);
+    s.fillStyle='rgb('+Math.round(255*c[0])+','+Math.round(255*c[1])+','+Math.round(255*c[2])+')';
+    s.fillRect(Xz(nm)-1, by+bh-4-h, 2, h);
+    vu++;
+  }
+  s.font="9px 'Consolas',monospace"; s.textBaseline='top'; s.textAlign='left';
+  s.fillStyle='rgba(232,121,249,.9)';
+  s.fillText('agrandissement ×'+Math.round((lamB-lamA)/(2*demiF)), bx+5, by+4);
+  s.fillStyle='rgba(122,138,168,.85)';
+  s.fillText(fr(nm0-demiF,1), bx+4, by+bh-12);
+  s.textAlign='right';
+  s.fillText(fr(nm0+demiF,1)+' nm', bx+bw-4, by+bh-12);
+  // cote de l'ecart si deux raies sont resolues
+  const pk = picsFTIR().filter(p=>Math.abs(p-nm0)<=demiF);
+  if(pk.length>=2){
+    const x1=Xz(pk[0]), x2=Xz(pk[pk.length-1]), yl=by+32;
+    s.strokeStyle='rgba(230,237,247,.75)'; s.lineWidth=1;
+    s.beginPath(); s.moveTo(x1,yl); s.lineTo(x2,yl); s.stroke();
+    for(const [px,sg] of [[x1,1],[x2,-1]]){
+      s.beginPath(); s.moveTo(px,yl); s.lineTo(px+4*sg,yl-2.5); s.lineTo(px+4*sg,yl+2.5);
+      s.closePath(); s.fillStyle='rgba(230,237,247,.75)'; s.fill();
+    }
+    s.fillStyle='rgba(230,237,247,.95)'; s.textAlign='center'; s.textBaseline='bottom';
+    s.fillText('Δλ = '+fr(Math.abs(pk[pk.length-1]-pk[0]),2)+' nm', (x1+x2)/2, yl-3);
+  }
+}
+
+$('ftir-r-course').addEventListener('input', ev=>{
+  ft.course = (+ev.target.value)*1e-6;
+  $('ftir-v-course').textContent = fr(ft.course*1e3,3)+' mm';
+});
+$('ftir-r-course').addEventListener('change', acquerirFTIR);
+$('ftir-go').addEventListener('click', acquerirFTIR);
+for(const [id,src] of [['ftir-src-laser','laser'],['ftir-src-blanche','blanche'],['ftir-src-sodium','sodium']]){
+  $(id).addEventListener('click', ()=>{
+    ft.src = src;
+    for(const i of ['ftir-src-laser','ftir-src-blanche','ftir-src-sodium'])
+      $(i).classList.toggle('active', i===id);
+    acquerirFTIR();
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════
+   QUIZ — 12 questions
+   ══════════════════════════════════════════════════════════════ */
+const QUIZ = [
+ {type:'qcm', t:"Dans un interféromètre de Michelson réglé en lame d'air d'épaisseur e, la différence de marche pour un rayon incident sous l'angle θ vaut :",
+  o:["δ = 2e cos θ","δ = e cos θ","δ = 2e sin θ","δ = 4e cos θ"], c:0,
+  f:"Le facteur 2 vient de l'aller-retour dans chaque bras : la lumière parcourt deux fois l'écart e. Le cos θ traduit l'inclinaison du rayon dans la lame d'air."},
+
+ {type:'qcm', t:"Un coin d'air d'angle α eclaire en lumière de longueur d'onde λ donne des franges rectilignes d'interfrange :",
+  o:["i = λ/(2α)","i = λ/α","i = 2λ/α","i = αλ"], c:0,
+  f:"δ(x) = 2αx, et deux franges consécutives correspondent à Δδ = λ, donc 2α·i = λ."},
+
+ {type:'qcm', t:"A écart e constant, on double la longueur d'onde. L'ordre au centre p0 = 2e/λ :",
+  o:["est divise par 2","est double","est inchange","est multiplie par 4"], c:0,
+  f:"p0 = 2e/λ est inversement proportionnel à λ. Il y a donc deux fois moins d'anneaux dans le champ : ils se dilatent."},
+
+ {type:'qcm', t:"On rapproche M1 du contact optique. Chaque fois que e diminue de λ/2 :",
+  o:["un anneau exactement est avalé au centre","deux anneaux sont avalés","un anneau apparaît au centre","rien ne change"], c:0,
+  f:"e qui perd λ/2 retranche exactement 1 à 2e/λ. C'est cette relation qui permet de mesurer λ en comptant les anneaux."},
+
+ {type:'qcm', t:"Dans un interféromètre de Sagnac, la différence de marche provient :",
+  o:["de la rotation de l'appareil","d'un miroir que l'on déplace","de l'inclinaison d'une lame","de la dispersion du verre"], c:0,
+  f:"Sagnac est un Michelson dont la différence de marche vient de la rotation : δ = 4AΩ/c. Le reste — séparatrice, recombinaison, lecture de I = 2I0cos²(πδ/λ) — est identique. C'est ce qui en fait l'instrument de base de la navigation inertielle optique."},
+
+ {type:'vf', t:"On peut observer des franges en lumière blanche à n'importe quelle différence de marche.", c:false,
+  f:"Faux. La longueur de cohérence de la lumière blanche vaut Lc = λ²/Δλ ≈ 550²/300 nm ≈ 1 µm. Au-delà de quelques micromètres, les systèmes de franges des différentes couleurs se brouillent et le champ devient uniformément gris."},
+
+ {type:'vf', t:"En lumière blanche, la frange centrale observée sur la voie de réflexion est brillante.", c:false,
+  f:"Faux : elle est sombre. La réflexion supplémentaire sur la séparatrice introduit un déphasage de π, achromatique. A δ = 0 toutes les couleurs sont donc en opposition de phase à la fois : la frange achromatique du contact optique est noire."},
+
+ {type:'vf', t:"Les anneaux d'égale inclinaison sont localisés à l'infini.", c:true,
+  f:"Vrai. Ils ne dépendent que de l'angle d'incidence θ, pas du point d'entrée : on les observe au foyer d'une lentille, ou à l'oeil accommodé à l'infini. Les franges du coin d'air, elles, sont localisées sur le miroir."},
+
+ {type:'vf', t:"L'expérience de Michelson-Morley de 1887 a mis en évidence le vent d'éther.", c:false,
+  f:"Faux, et c'est tout son intérêt. Le décalage attendu était de 0,4 frange ; la mesure à donne moins de 0,01 frange. Ce résultat nul est devenu, avec Einstein en 1905, le principe de constance de la vitesse de la lumière."},
+
+ {type:'calc', t:"Quel déplacement du miroir M1 faut-il réaliser pour avaler exactement 100 anneaux au centre, avec un laser He-Ne de longueur d'onde 632,8 nm ?",
+  hint:"Rappel : N = 2Δe/λ, donc Δe = Nλ/2.", unit:'µm', rep:31.64, tol:0.02,
+  f:"Δe = 100 × 632,8/2 nm = 50 λ = 31 640 nm = 31,64 µm. Un déplacement de trente micromètres seulement fait défiler cent franges : voilà la sensibilité de l'instrument."},
+
+ {type:'calc', t:"Un coin d'air d'angle α = 1,5 mrad est eclaire par la raie verte du mercure, λ = 546,1 nm. Quel est l'interfrange ?",
+  hint:"Rappel : i = λ/(2α).", unit:'mm', rep:0.1820, tol:0.03,
+  f:"i = 546,1·10⁻⁹ / (2 × 1,5·10⁻³) = 1,820·10⁻⁴ m = 0,182 mm. Des franges de deux dixièmes de millimètre : on les observe à l'objectif, pas à l'oeil nu."},
+
+ {type:'calc', t:"Un laser He-Ne émet à 632,8 nm avec une largeur de raie Δλ = 0,002 nm. Quelle est sa longueur de cohérence ?",
+  hint:"Rappel : Lc = λ²/Δλ.", unit:'cm', rep:20.02, tol:0.05,
+  f:"Lc = (632,8·10⁻⁹)² / (0,002·10⁻⁹) = 2,00·10⁻¹ m = 20 cm. Comparee au micromètre de la lumière blanche, c'est deux cent mille fois plus : le laser autorise des mesures sur des dizaines de centimètres de course."}
+];
+
+let quizRep = new Array(QUIZ.length).fill(null);
+
+function construireQuiz(){
+  const box = $('quiz-list');
+  box.innerHTML = '';
+  QUIZ.forEach((q,i)=>{
+    const div = document.createElement('div');
+    div.className='qz-q';
+    const tag = q.type==='qcm'?'QCM':(q.type==='vf'?'Vrai / Faux':'Calcul');
+    const cls = q.type==='qcm'?'qcm':(q.type==='vf'?'vf':'calc');
+    let html = '<div class="qz-head"><span class="qz-num">QUESTION '+(i+1)+' / 12</span><span class="qz-tag '+cls+'">'+tag+'</span></div>';
+    html += '<div class="qz-text">'+q.t+'</div>';
+    if(q.hint) html += '<div class="qz-hint">'+q.hint+'</div>';
+    if(q.type==='calc'){
+      html += '<div class="qz-calc"><input type="number" step="any" id="qc-'+i+'"><span class="unit">'+q.unit+'</span><button data-calc="'+i+'">Vérifier</button></div>';
+    } else {
+      const opts = q.type==='vf' ? ['Vrai','Faux'] : q.o;
+      opts.forEach((o,j)=>{ html += '<button class="qz-opt" data-q="'+i+'" data-o="'+j+'">'+o+'</button>'; });
+    }
+    html += '<div class="qz-feedback" id="qf-'+i+'"></div>';
+    div.innerHTML = html;
+    box.appendChild(div);
+  });
+
+  box.querySelectorAll('.qz-opt').forEach(b=>{
+    b.addEventListener('click', ()=>{
+      const i=+b.dataset.q, j=+b.dataset.o, q=QUIZ[i];
+      if(quizRep[i]!==null) return;
+      const bonne = q.type==='vf' ? (q.c ? 0 : 1) : q.c;
+      quizRep[i] = (j===bonne);
+      const groupe = b.parentElement.querySelectorAll('.qz-opt');
+      groupe.forEach((x,k)=>{
+        x.disabled = true;
+        if(k===bonne) x.classList.add('correct');
+        else if(k===j) x.classList.add('wrong');
+      });
+      const fb=$('qf-'+i);
+      fb.textContent = (j===bonne?'✓ ':'✕ ')+q.f;
+      fb.className = 'qz-feedback '+(j===bonne?'ok':'ko');
+      majScore();
+    });
+  });
+  box.querySelectorAll('[data-calc]').forEach(b=>{
+    b.addEventListener('click', ()=>{
+      const i=+b.dataset.calc, q=QUIZ[i];
+      const inp=$('qc-'+i);
+      const v = parseFloat(String(inp.value).replace(',','.'));
+      const fb=$('qf-'+i);
+      if(!isFinite(v)){ fb.textContent='Entrez une valeur numérique en '+q.unit+'.'; fb.className='qz-feedback'; return; }
+      const ok = Math.abs(v-q.rep) <= q.tol*Math.abs(q.rep);
+      quizRep[i]=ok;
+      inp.disabled=true; b.disabled=true;
+      fb.textContent = (ok?'✓ ':'✕ ')+'Réponse attendue : '+fr(q.rep,q.rep<1?4:2)+' '+q.unit+' (tolerance ±'+(q.tol*100)+' %). '+q.f;
+      fb.className='qz-feedback '+(ok?'ok':'ko');
+      majScore();
+    });
+  });
+  majScore();
+}
+function majScore(){
+  const rep = quizRep.filter(x=>x!==null).length;
+  const bon = quizRep.filter(x=>x===true).length;
+  $('quiz-score').textContent = 'Score : '+bon+' / 12   —   '+rep+' question'+(rep>1?'s':'')+' traitée'+(rep>1?'s':'');
+}
+$('quiz-reset').addEventListener('click', ()=>{ quizRep=new Array(QUIZ.length).fill(null); construireQuiz(); });
+
+/* ══════════════════════════════════════════════════════════════
+   DEMARRAGE
+   ══════════════════════════════════════════════════════════════ */
+// Les curseurs sont reposes explicitement a partir de l'etat initial : certains
+// navigateurs restaurent la valeur des controles de formulaire au rechargement,
+// ce qui ferait diverger l'affichage du modele. L'etat de depart est ainsi
+// toujours le meme, quel que soit l'historique de l'onglet.
+rE.value      = Math.round(st.e*1e9);
+rAlpha.value  = Math.round(st.alpha*1e6);
+rLambda.value = +(st.lambda*1e9).toFixed(1);
+rSweep.value  = st.sweep;
+majSource(st.source);
+
+majSpectre();
+construireQuiz();
+redimensionner();
+reinitMesure();
+$('lg-v-speed').textContent = '1/'+(Math.round(120/lg.speed));
+$('ftir-src-sodium').classList.add('active');
+$('ftir-v-course').textContent = fr(ft.course*1e3,3)+' mm';
+$('pont-v').textContent = fmtNm(pont.delta);
+requestAnimationFrame(boucle);
+window.addEventListener('resize', ()=>{
+  dessinerLambdaVue();
+  if(mmActif) redimMM();
+  if(lgActif) redimLIGO();
+  if($('ov-coherence').classList.contains('active')) dessinerCoherence();
+  if($('ov-ftir').classList.contains('active')) dessinerFTIR();
+});
+</script>
+
+<script>
+(function(){
+  function goFS(){ const el=document.documentElement;
+    if(!document.fullscreenElement&&el.requestFullscreen)el.requestFullscreen().catch(()=>{}); }
+  /* ── Le plein ecran AUTOMATIQUE ne vaut que pour le fichier ouvert SEUL ────
+     Ouverte depuis la page d'accueil, cette simulation vit dans un cadre. Le
+     declenchement au premier clic y faisait passer LE CADRE en plein ecran : le
+     bouton « Reviens au prisme » et le decompte de l'essai disparaissaient d'un
+     coup, au premier curseur qu'on touchait, et il fallait Echap pour les
+     retrouver. Le comportement garde tout son sens pour le fichier ouvert
+     directement — sur cle, en amphi — ou il n'y a rien d'autre a l'ecran : on
+     distingue donc les deux cas.
+     Si la question ne peut pas etre tranchee (origine opaque sous `file://`,
+     l'acces a `window.top` leve alors une exception), on suppose le cadre : se
+     tromper dans ce sens ne coute qu'un plein ecran non demande en moins.
+     La touche F, elle, marche dans les deux cas — c'est une demande explicite,
+     jamais une surprise. */
+  var seul = (function(){ try { return window.self === window.top; } catch(e){ return false; } })();
+  if (seul){
+    var once = function(){
+      goFS();
+      window.removeEventListener('pointerdown',once,true);
+      window.removeEventListener('keydown',once,true);
+    };
+    window.addEventListener('load',function(){ setTimeout(goFS,80); });
+    window.addEventListener('pointerdown',once,true);
+    window.addEventListener('keydown',once,true);
+  }
+  window.addEventListener('keydown',e=>{
+    if((e.key==='f'||e.key==='F')&&!(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')){
+      if(document.fullscreenElement)document.exitFullscreen();else goFS(); }
+  });
+})();
+</script>
+
+<!-- ══ BRIDAGE ══════════════════════════════════════════════════════════════
+     Sans `?complet=1` dans l'adresse, cette simulation s'ouvre BRIDÉE. La page
+     d'accueil ajoute ce paramètre pendant un essai gratuit. C'est la seule voie
+     possible depuis une clé USB : chaque fichier y est une origine opaque, la
+     page mère ne peut pas scripter ce document.
+
+     PRINCIPE : la version bridée est une VITRINE. On montre le phénomène en
+     entier — c'est lui qui convainc — et on n'autorise rien. Les commandes
+     restent à leur place, grisées, sens interdit au curseur, et toute tentative
+     répond ce qu'elle a de réservé.
+     Deux listes le complètent, propres à chaque simulation :
+       VERROU — les BOUTONS à neutraliser. Les boutons ne le sont pas en bloc :
+                ceux qui font naviguer doivent vivre, sinon la vitrine ne se
+                parcourt plus. Seuls les modes qui ont de la valeur sont fermés.
+       MASQUE — ce qui ne doit pas même être LU : un texte de cours se copie
+                d'un coup d'œil, il ne suffit pas de le rendre inerte.
+     Une note prend la place de ce qui est masqué : l'absence est nommée là où
+     elle se constate.
+
+     Ce n'est pas une protection — le paramètre se devine, le fichier se lit.
+     C'est une limite de courtoisie, faite pour qu'on ait envie de la lever.
+     ═══════════════════════════════════════════════════════════════════════ -->
+<script>
+(function(){
+  if (/(?:^|[?&])complet=1(?:&|$)/.test(location.search)) return;
+  var GARDE  = ["#r-lambda"];
+  var VERROU = [];
+  var MASQUE = [];
+
+  var bulle = null, minuteur = 0, dernier = 0;
+  function signale(texte){
+    var t = Date.now();
+    if (t - dernier < 900) return;
+    dernier = t;
+    if (!bulle){
+      bulle = document.createElement('div');
+      bulle.id = 'messageBride';
+      bulle.style.cssText = 'position:fixed;left:50%;bottom:58px;'
+        + 'transform:translateX(-50%) translateY(8px);'
+        + 'z-index:2147483002;max-width:min(30rem,86vw);text-align:center;'
+        + 'font:400 12px/1.6 ui-monospace,monospace;letter-spacing:.05em;color:#dcdce0;'
+        + 'background:rgba(10,11,14,.95);border:1px solid #33363f;border-radius:9px;'
+        + 'padding:12px 16px;pointer-events:none;opacity:0;'
+        + 'transition:opacity .22s ease, transform .22s ease;';
+      document.body.appendChild(bulle);
+    }
+    bulle.textContent = texte;
+    void bulle.offsetWidth;
+    bulle.style.opacity = '1';
+    bulle.style.transform = 'translateX(-50%) translateY(0)';
+    clearTimeout(minuteur);
+    minuteur = setTimeout(function(){
+      bulle.style.opacity = '0';
+      bulle.style.transform = 'translateX(-50%) translateY(8px)';
+    }, 2600);
+  }
+
+  function clavier(e){
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Tab' || e.key === 'Shift') return;
+    e.stopImmediatePropagation();
+    if (e.type === 'keydown' && !e.repeat){
+      signale('Raccourcis clavier reserves a la version complete — essai gratuit sur la page d’accueil.');
+    }
+  }
+
+  function estGarde(el){
+    for (var k = 0; k < GARDE.length; k++){
+      try { if (el.matches(GARDE[k])) return true; } catch(e){}
+    }
+    return false;
+  }
+  function verrouille(el, curseur){
+    el.setAttribute('data-bride', '1');
+    if ('disabled' in el) el.disabled = true;
+    el.style.cursor = curseur;
+    el.style.opacity = '0.55';
+    el.title = 'Reserve a la version complete';
+    el.className += ' verrouBride';
+  }
+
+  function bride(){
+    /* Les commandes : visibles, grisées, inertes. */
+    var cmds = document.querySelectorAll('input, select, textarea');
+    for (var c = 0; c < cmds.length; c++){
+      var el = cmds[c];
+      if (estGarde(el) || el.getAttribute('data-bride')) continue;
+      el.setAttribute('data-bride', '1');
+      el.disabled = true;
+      el.style.cursor = 'not-allowed';
+      var b = el.closest('.control, .ctrl, .slider, .param, label') || el.parentElement || el;
+      b.className += ' verrouBride';
+      b.style.opacity = '0.55';
+      b.style.cursor = 'not-allowed';
+      b.title = 'Reserve a la version complete';
+    }
+    /* Les boutons nommément fermés. */
+    for (var v = 0; v < VERROU.length; v++){
+      try {
+        var lot = document.querySelectorAll(VERROU[v]);
+        for (var i = 0; i < lot.length; i++){
+          if (!lot[i].getAttribute('data-bride')) verrouille(lot[i], 'not-allowed');
+        }
+      } catch(e){}
+    }
+    /* Ce qui ne doit pas être lu. Une note prend la place du premier bloc
+       masqué : disparaître sans rien dire passerait pour une panne. */
+    var premier = null;
+    for (var m = 0; m < MASQUE.length; m++){
+      try {
+        var q = document.querySelectorAll(MASQUE[m]);
+        for (var n = 0; n < q.length; n++){
+          if (q[n].style.display === 'none') continue;
+          if (!premier) premier = q[n];
+          q[n].style.display = 'none';
+        }
+      } catch(e){}
+    }
+    if (premier && !document.getElementById('noteBride')){
+      var note = document.createElement('div');
+      note.id = 'noteBride';
+      note.style.cssText = 'margin:16px 0;padding:16px;border:1px solid #24262d;'
+        + 'border-radius:10px;background:rgba(255,255,255,.02);'
+        + 'font:400 12px/1.7 ui-monospace,monospace;color:#8b8f99;letter-spacing:.04em;';
+      note.innerHTML = "<strong style='display:block;letter-spacing:.2em;color:#c4c8d2;"
+        + "margin-bottom:8px;font-weight:400;'>VERSION BRIDÉE</strong>"
+        + "Le texte du cours, les modules d’analyse et les compléments "
+        + "appartiennent à la version complète.<br><br>"
+        + "Un essai gratuit de 10 minutes l’ouvre entièrement, depuis la page "
+        + "d’accueil du site.";
+      premier.parentNode.insertBefore(note, premier);
+    }
+  }
+
+  document.addEventListener('click', function(e){
+    var t = (e.target && e.target.closest) ? e.target.closest('.verrouBride') : null;
+    if (t){
+      signale('Reserve a la version complete — essai gratuit sur la page d’accueil.');
+    }
+  }, true);
+
+  function filigrane(){
+    if (document.getElementById('filigraneBride')) return;
+    var svg = "<svg xmlns='http://www.w3.org/2000/svg' width='460' height='300'>"
+      + "<text x='18' y='170' transform='rotate(-26 230 150)' "
+      + "font-family='ui-monospace,monospace' font-size='27' letter-spacing='7' "
+      + "fill='%23ffffff' fill-opacity='0.055'>VERSION BRID%C3%89E</text></svg>";
+    var d = document.createElement('div');
+    d.id = 'filigraneBride';
+    d.style.cssText = 'position:fixed;inset:0;z-index:2147483000;pointer-events:none;'
+      + 'background-image:url("data:image/svg+xml,' + svg + '");background-repeat:repeat;';
+    document.body.appendChild(d);
+  }
+  function ruban(){
+    if (document.getElementById('rubanBride')) return;
+    var d = document.createElement('div');
+    d.id = 'rubanBride';
+    d.textContent = 'VERSION BRIDEE · ESSAI GRATUIT SUR LE SITE';
+    d.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:2147483001;'
+      + 'font:400 10px/1 ui-monospace,monospace;letter-spacing:.2em;'
+      + 'color:#9aa0ab;background:rgba(6,7,9,.92);border:1px solid #2a2d34;'
+      + 'border-radius:6px;padding:8px 11px;pointer-events:none;';
+    document.body.appendChild(d);
+  }
+
+  function demarre(){
+    try { bride(); filigrane(); ruban(); } catch(e){}
+    window.addEventListener('keydown', clavier, true);
+    window.addEventListener('keypress', clavier, true);
+    window.addEventListener('keyup', clavier, true);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarre);
+  else demarre();
+  /* Certains éléments naissent après coup — chapitres, panneaux ouverts à la
+     demande : on repasse régulièrement, sans retraiter ce qui l'a déjà été. */
+  setInterval(function(){ try { bride(); } catch(e){} }, 2000);
+})();
+</script>
+<!-- ══ CADRE ET PLEIN ÉCRAN ═══════════════════════════════════════════════════
+     Deux corrections, toutes deux liées au plein écran.
+     ═══════════════════════════════════════════════════════════════════════ -->
+<script>
+(function(){
+  "use strict";
+
+  var enCadre = false;
+  try { enCadre = window.parent !== window; } catch(e){ enCadre = true; }
+
+  /* 1. DANS LE CADRE DU SITE, PAS DE PLEIN ÉCRAN.
+        La simulation le demandait au tout premier clic. L'écran entier lui
+        revenait alors — barre du site comprise — et le bouton « reviens au
+        prisme » disparaissait avec elle, sans plus aucun moyen de revenir.
+        Ouverte seule, par un double-clic sur son fichier, la simulation garde
+        exactement son comportement d'avant : le plein écran au premier clic. */
+  if (enCadre){
+    var refus = function(){
+      return Promise.reject(new Error('plein écran désactivé dans le cadre'));
+    };
+    try { Element.prototype.requestFullscreen = refus; } catch(e){}
+    try { Element.prototype.webkitRequestFullscreen = function(){}; } catch(e){}
+  }
+
+  /* 2. FILET POUR LES CANEVAS.
+        Chaque simulation redimensionne ses canevas sur l'événement `resize` :
+
+            W = cv.width = cv.offsetWidth;
+
+        Or, pendant la bascule en plein écran, la boîte de l'élément passe par
+        une hauteur nulle. Si `resize` tombe à cet instant, le canevas est fixé
+        à 0×0 — et comme aucun autre `resize` ne suit, plus rien n'est jamais
+        redessiné : le montage optique disparaît pour de bon.
+
+        On ne touche pas à leur logique de dimensionnement, on lui redonne
+        simplement l'occasion de s'exécuter une fois la mise en page stabilisée.
+        Un `resize` de plus est sans effet sur un gestionnaire correct. */
+  var reveille = function(){ window.dispatchEvent(new Event('resize')); };
+
+  var repare = function(){
+    /* deux images pour laisser la mise en page se poser, puis deux filets
+       tardifs pour les machines lentes */
+    requestAnimationFrame(function(){ requestAnimationFrame(reveille); });
+    setTimeout(reveille, 150);
+    setTimeout(reveille, 500);
+  };
+
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach(function(n){
+    document.addEventListener(n, repare);
+  });
+
+  /* Dernier recours : certaines bascules ne produisent aucun `resize`. On
+     surveille alors la boîte du document elle-même. Le garde sur la hauteur
+     évite de relancer l'observateur en boucle. */
+  if (window.ResizeObserver){
+    var derniere = 0;
+    new ResizeObserver(function(){
+      var h = document.documentElement.clientHeight;
+      if (h && h !== derniere){ derniere = h; reveille(); }
+    }).observe(document.documentElement);
+  }
+})();
+</script>
+
+</body>
+</html>
