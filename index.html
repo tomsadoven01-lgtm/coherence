@@ -43,7 +43,6 @@
 <meta property="og:image" content="https://coherence-physique.github.io/partage.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Un prisme décomposant un faisceau blanc en six couleurs.">
 <meta name="twitter:image" content="https://coherence-physique.github.io/partage.png">
 <meta name="twitter:card" content="summary_large_image">
 
@@ -2180,9 +2179,12 @@ body.legal:not(.licence):not(.contact) #couche{ transform:translate3d(102vw,0,0)
   <div class="absente" id="simuAbsente" role="status" hidden>
     <p class="quoi">Simulation introuvable</p>
     <p class="quel"><code id="simuAbsenteNom"></code></p>
-    <p class="comment">Le dossier <code>Simulations Optiques Version Bridées</code>
-      doit se trouver à côté de ce site, et contenir ce fichier. Le site et son
-      dossier voyagent ensemble : si vous déplacez l’un, déplacez l’autre.</p>
+    <p class="comment">Ce site cherche les simulations dans
+      <code>Simulations Optiques Version Bridées/</code>,
+      chemin compté À PARTIR DU DOSSIER OÙ SE TROUVE CE FICHIER. Si vous avez
+      déplacé ou renommé l’un des deux dossiers, corrigez la ligne
+      <code>DOSSIER_SIMUS</code> en tête du script — et les six liens du repli
+      <code>&lt;noscript&gt;</code>, qui portent le même chemin.</p>
   </div>
   <iframe id="cadreSimu" title="Simulation" allow="fullscreen"></iframe>
 </div>
