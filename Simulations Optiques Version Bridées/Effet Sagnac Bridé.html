@@ -2712,7 +2712,11 @@ window.addEventListener('keydown', (e)=>{
      ═══════════════════════════════════════════════════════════════════════ -->
 <script>
 (function(){
+  /* Deux voies vers la version complete : le parametre d'URL quand le fichier
+     est ouvert par un chemin, et ce drapeau quand la page d'accueil le sert
+     en memoire (adresse `blob:`, qui ne peut pas porter de parametre). */
   if (/(?:^|[?&])complet=1(?:&|$)/.test(location.search)) return;
+  if (window.__COHERENCE_COMPLET) return;
   var GARDE  = ["#omega"];
   var VERROU = ["#btnPatrol", "#btnAnalysis", "#btnAnalysisCanvas"];
   var MASQUE = [];

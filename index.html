@@ -1744,12 +1744,12 @@ body.legal:not(.licence):not(.contact) #couche{ transform:translate3d(102vw,0,0)
       <!-- Mêmes fichiers que `FAISCEAUX` : les versions bridées. Ouvertes ainsi,
            sans `?complet=1`, elles s'affichent bridées — ce qui est exactement
            le régime d'un visiteur qui n'a pas lancé d'essai. -->
-      <li><a href="Simulations Optiques Version Bridées/Expérience de Young Bridé.html"><span class="nom">Fentes de Young</span><span class="onde">589,0 nm</span></a></li>
-      <li><a href="Simulations Optiques Version Bridées/Oscillation de Schuler Bridé.html"><span class="nom">Oscillation de Schuler</span><span class="onde">578,2 nm</span></a></li>
-      <li><a href="Simulations Optiques Version Bridées/Prisme de Newton Bridé.html"><span class="nom">Prisme de Newton</span><span class="onde">467,8 nm</span></a></li>
-      <li><a href="Simulations Optiques Version Bridées/Interféromètre de Michelson Bridé.html"><span class="nom">Interféromètre de Michelson</span><span class="onde">435,8 nm</span></a></li>
-      <li><a href="Simulations Optiques Version Bridées/Effet Sagnac Bridé.html"><span class="nom">Effet Sagnac</span><span class="onde">632,8 nm</span></a></li>
-      <li><a href="Simulations Optiques Version Bridées/Émission stimulée Bridé.html"><span class="nom">Émission stimulée</span><span class="onde">546,1 nm</span></a></li>
+      <li><a href="Simulations Optiques/Simulations Optiques Version Bridées/Expérience de Young Bridé.html"><span class="nom">Fentes de Young</span><span class="onde">589,0 nm</span></a></li>
+      <li><a href="Simulations Optiques/Simulations Optiques Version Bridées/Oscillation de Schuler Bridé.html"><span class="nom">Oscillation de Schuler</span><span class="onde">578,2 nm</span></a></li>
+      <li><a href="Simulations Optiques/Simulations Optiques Version Bridées/Prisme de Newton Bridé.html"><span class="nom">Prisme de Newton</span><span class="onde">467,8 nm</span></a></li>
+      <li><a href="Simulations Optiques/Simulations Optiques Version Bridées/Interféromètre de Michelson Bridé.html"><span class="nom">Interféromètre de Michelson</span><span class="onde">435,8 nm</span></a></li>
+      <li><a href="Simulations Optiques/Simulations Optiques Version Bridées/Effet Sagnac Bridé.html"><span class="nom">Effet Sagnac</span><span class="onde">632,8 nm</span></a></li>
+      <li><a href="Simulations Optiques/Simulations Optiques Version Bridées/Émission stimulée Bridé.html"><span class="nom">Émission stimulée</span><span class="onde">546,1 nm</span></a></li>
     </ul>
     <p class="pied">Tom Sadoven · tomsadoven01@gmail.com · 07 68 56 52 46</p>
   </div>
@@ -2179,12 +2179,14 @@ body.legal:not(.licence):not(.contact) #couche{ transform:translate3d(102vw,0,0)
   <div class="absente" id="simuAbsente" role="status" hidden>
     <p class="quoi">Simulation introuvable</p>
     <p class="quel"><code id="simuAbsenteNom"></code></p>
-    <p class="comment">Ce site cherche les simulations dans
-      <code>Simulations Optiques Version Bridées/</code>,
-      chemin compté À PARTIR DU DOSSIER OÙ SE TROUVE CE FICHIER. Si vous avez
-      déplacé ou renommé l’un des deux dossiers, corrigez la ligne
-      <code>DOSSIER_SIMUS</code> en tête du script — et les six liens du repli
-      <code>&lt;noscript&gt;</code>, qui portent le même chemin.</p>
+    <p class="comment">Le dossier des simulations n’a pas été trouvé aux
+      emplacements habituels. Ce n’est pas grave : désignez-le une fois, et tout
+      fonctionnera pour cette session, quel que soit son nom ou sa place.</p>
+    <p><button type="button" id="btnChoixDossier" class="cta">Indiquer le dossier des simulations</button></p>
+    <!-- `webkitdirectory` : sélection d'un DOSSIER entier. Les fichiers sont
+         lus en mémoire, jamais envoyés nulle part. -->
+    <input type="file" id="champChoixDossier" webkitdirectory directory multiple hidden>
+    <p class="comment" id="etatChoixDossier" hidden></p>
   </div>
   <iframe id="cadreSimu" title="Simulation" allow="fullscreen"></iframe>
 </div>
@@ -2641,28 +2643,73 @@ body.legal:not(.licence):not(.contact) #couche{ transform:translate3d(102vw,0,0)
        la différence ; un hébergeur Linux, si. Les deux avaient été introduits
        par le rangement du 20 août et sont corrigés.
    ─────────────────────────────────────────────────────────────────────────── */
-const DOSSIER_SIMUS = "Simulations Optiques Version Bridées/";
+/* ── OÙ SONT LES SIMULATIONS : TROIS FILETS PLUTÔT QU'UN CHEMIN ────────────
+   Ce site a cessé de trouver ses simulations trois fois de suite, chaque fois
+   pour la même raison : un chemin relatif écrit en dur, et un dossier déplacé.
+   Un chemin unique est une hypothèse sur le rangement de quelqu'un d'autre —
+   c'est-à-dire une hypothèse fausse tôt ou tard.
+
+   On en pose donc trois, du plus rapide au plus sûr :
+
+     1. LA LISTE DE CANDIDATS ci-dessous, essayée au démarrage. Elle couvre les
+        dispositions courantes : dossier à côté du site, imbriqué, au-dessus,
+        ou tout à plat. C'est ce qui absorbe un simple déplacement.
+
+     2. LA SONDE. Chaque candidat est éprouvé en chargeant `_ici.js`, un fichier
+        témoin d'une ligne posé DANS le dossier des simulations — il voyage donc
+        avec lui. On ne devine pas : on constate. Sous `file://` c'est la seule
+        vérification possible, `fetch` y étant interdit.
+
+     3. LE CHOIX MANUEL. Si rien n'est trouvé, l'écran d'absence propose de
+        désigner le dossier soi-même. Les fichiers sont alors lus directement et
+        servis en mémoire. Ce filet-là ne peut pas échouer : il ne dépend ni du
+        nom du dossier, ni de son emplacement, ni de quoi que ce soit d'autre
+        que le fait que les fichiers existent quelque part sur la machine.
+   ─────────────────────────────────────────────────────────────────────────── */
+const DOSSIERS_CANDIDATS = [
+  "Simulations Optiques Version Bridées/",
+  "../Simulations Optiques/Simulations Optiques Version Bridées/",
+  "Simulations Optiques/Simulations Optiques Version Bridées/",
+  "Simulations Optiques Version Bridées/",
+  "../Simulations Optiques Version Bridées/",
+  "../../Simulations Optiques/Simulations Optiques Version Bridées/",
+  "Optique/Simulations Optiques Version Bridées/",
+  ""
+];
+/* `let` et non `const` : la valeur est corrigée par la sonde au démarrage. */
+let DOSSIER_SIMUS = DOSSIERS_CANDIDATS[0];
 
 const FAISCEAUX = [
   /* Attribution voulue par Tom. Deux liens sont physiquement VRAIS, quatre sont
      des repères — la distinction est portée par `conventionnel`, et elle
      s'affiche au survol de chaque faisceau. */
   { id:'michelson', lambda:435.8, raie:"repère ; sa source classique est le doublet D du sodium", conventionnel:true,
-    nom:"Interféromètre de Michelson", url:DOSSIER_SIMUS+"Interféromètre de Michelson Bridé.html" },
+    nom:"Interféromètre de Michelson", fichier:"Interféromètre de Michelson Bridé.html" },
   { id:'prisme',    lambda:467.8, raie:"repère ; l'indice des verres se tabule à 546,1 nm", conventionnel:true,
-    nom:"Prisme de Newton",            url:DOSSIER_SIMUS+"Prisme de Newton Bridé.html" },
+    nom:"Prisme de Newton",            fichier:"Prisme de Newton Bridé.html" },
   { id:'laser',     lambda:546.1, raie:"repère ; les vraies raies laser sont 632,8 et 532 nm", conventionnel:true,
-    nom:"Émission stimulée",           url:DOSSIER_SIMUS+"Émission stimulée Bridé.html" },
+    nom:"Émission stimulée",           fichier:"Émission stimulée Bridé.html" },
   { id:'schuler',   lambda:578.2, raie:"repère ; une oscillation de Schuler n'a pas de longueur d'onde", conventionnel:true,
-    nom:"Oscillation de Schuler",      url:DOSSIER_SIMUS+"Oscillation de Schuler Bridé.html" },
+    nom:"Oscillation de Schuler",      fichier:"Oscillation de Schuler Bridé.html" },
   /* VRAI : la lampe à vapeur de sodium est la source classique des franges de
      Young en travaux pratiques. */
   { id:'young',     lambda:589.0, raie:"doublet D du sodium",          conventionnel:false,
-    nom:"Fentes de Young",             url:DOSSIER_SIMUS+"Expérience de Young Bridé.html" },
+    nom:"Fentes de Young",             fichier:"Expérience de Young Bridé.html" },
   /* VRAI : le gyrolaser est un anneau hélium-néon, et 632,8 nm est sa raie. */
   { id:'sagnac',    lambda:632.8, raie:"He-Ne, la raie du gyrolaser",  conventionnel:false,
-    nom:"Effet Sagnac",                url:DOSSIER_SIMUS+"Effet Sagnac Bridé.html" }
+    nom:"Effet Sagnac",                fichier:"Effet Sagnac Bridé.html" }
 ];
+
+/* `url` n'est plus une donnée mais un CALCUL : elle relit `DOSSIER_SIMUS` à
+   chaque lecture. Les six endroits du script qui écrivent `f.url` continuent
+   donc de fonctionner sans un mot de changement, et suivent automatiquement le
+   dossier que la sonde aura trouvé. */
+FAISCEAUX.forEach(function(f){
+  Object.defineProperty(f, 'url', {
+    enumerable: true,
+    get: function(){ return DOSSIER_SIMUS + f.fichier; }
+  });
+});
 
 const CFG = {
   /* — Optique — */
@@ -4030,6 +4077,82 @@ const elAbsenteNom = document.getElementById('simuAbsenteNom');
    Large : le prisme fait 6 Mo et un poste lent doit rester tranquille. */
 const DELAI_ABSENTE = 9000;
 
+/* ══ LA SONDE ══════════════════════════════════════════════════════════════
+   On éprouve chaque candidat en chargeant `_ici.js`, témoin d'une ligne posé
+   dans le dossier des simulations. Pourquoi un `<script>` et non `fetch` : sous
+   `file://` chaque fichier est une origine opaque et `fetch` est refusé, alors
+   qu'un script reste chargeable. C'est la seule vérification qui marche à la
+   fois sur clé et sur un serveur.
+   Séquentiel et non parallèle : l'ordre de la liste EST une préférence, et six
+   fichiers d'une ligne se testent en quelques millisecondes.
+   ═════════════════════════════════════════════════════════════════════════ */
+function sonde(prefixe){
+  return new Promise(function(res){
+    const s = document.createElement('script');
+    s.src = encodeURI(prefixe + '_ici.js');
+    s.onload  = function(){ s.remove(); res(true);  };
+    s.onerror = function(){ s.remove(); res(false); };
+    document.head.appendChild(s);
+  });
+}
+
+let dossierResolu = false;
+async function trouveDossier(){
+  for (const cand of DOSSIERS_CANDIDATS){
+    if (await sonde(cand)){
+      DOSSIER_SIMUS = cand;
+      dossierResolu = true;
+      console.info('[coherence] simulations trouvées dans : ' + (cand || '(à côté du site)'));
+      return cand;
+    }
+  }
+  /* Rien trouvé : on garde le premier candidat comme tentative, et l'écran
+     d'absence proposera le choix manuel. */
+  console.warn('[coherence] dossier des simulations introuvable — le choix manuel prendra le relais.');
+  return null;
+}
+const promesseDossier = trouveDossier();
+
+/* ══ LE CHOIX MANUEL ═══════════════════════════════════════════════════════
+   Dernier filet, et le seul qui ne puisse pas échouer. Le visiteur désigne le
+   dossier ; on lit les fichiers en mémoire et on les sert par des adresses
+   `blob:`. Plus aucun chemin n'intervient — ni le nom du dossier, ni sa place.
+
+   Une adresse `blob:` ne peut pas porter de paramètre : `?complet=1` n'y
+   survivrait pas. On injecte donc, en tête du document servi, un drapeau que
+   les versions bridées savent lire — sans quoi un essai en cours retomberait
+   silencieusement sur la version bridée.
+   ═════════════════════════════════════════════════════════════════════════ */
+let fichiersChoisis = null;          /* nom de fichier -> File */
+
+function memoriseDossier(liste){
+  fichiersChoisis = new Map();
+  for (const f of liste){
+    if (/\.html?$/i.test(f.name)) fichiersChoisis.set(f.name, f);
+  }
+  const attendus = FAISCEAUX.filter(function(x){ return fichiersChoisis.has(x.fichier); }).length;
+  return attendus;
+}
+
+function urlDepuisChoix(nomFichier){
+  const f = fichiersChoisis && fichiersChoisis.get(nomFichier);
+  if (!f) return null;
+  return f.text().then(function(txt){
+    const drapeau = complet()
+      ? '<script>window.__COHERENCE_COMPLET = true;<\/script>\n'
+      : '';
+    return URL.createObjectURL(new Blob([drapeau + txt], {type:'text/html;charset=utf-8'}));
+  });
+}
+
+function montreAbsente(nom){
+  clearTimeout(minuteurAbsente);
+  elAbsenteNom.textContent = nom;
+  elAbsente.hidden = false;
+  corps.classList.remove('simuCharge');
+  panSimu.classList.remove('pret');
+}
+
 function chargeUrl(url){
   /* La clé de cache tient compte de l'essai : passer de bridé à complet doit
      recharger le cadre, sinon on garderait la version précédente. */
@@ -4039,22 +4162,45 @@ function chargeUrl(url){
   cadreCharge = false;
   panSimu.classList.remove('pret');
   corps.classList.add('simuCharge');
-  /* `encodeURI` et non le nom brut : les fichiers portent accents et espaces. */
-  /* `?complet=1` seulement pendant l'essai : c'est ce paramètre, et lui seul,
-     qui ouvre la version entière à l'intérieur du fichier. */
-  const fichier = url.split('|')[0];
+
+  /* On ne retient que le NOM du fichier : le dossier, lui, est ce que la sonde
+     aura déterminé — et elle n'a peut-être pas encore fini de le chercher. */
+  const nomSeul = url.split('|')[0].split('/').pop();
 
   elAbsente.hidden = true;
   clearTimeout(minuteurAbsente);
-  minuteurAbsente = setTimeout(()=>{
-    if (cadreCharge) return;
-    elAbsenteNom.textContent = fichier;
-    elAbsente.hidden = false;
-    corps.classList.remove('simuCharge');
-  }, DELAI_ABSENTE);
 
-  poseCadre(encodeURI(fichier) + (complet() ? '?complet=1' : ''));
+  /* Le dossier désigné à la main l'emporte sur tout : les fichiers sont déjà en
+     mémoire, aucun chemin n'est emprunté, donc aucun ne peut être faux. */
+  if (fichiersChoisis && fichiersChoisis.has(nomSeul)){
+    urlDepuisChoix(nomSeul).then(function(u){
+      if (urlChargee === url) poseCadre(u);
+    });
+    return;
+  }
+
+  /* ── POURQUOI ON ATTEND LA SONDE ET NON UN DÉLAI ────────────────────────
+     La version précédente concluait à l'absence après neuf secondes sans
+     `load`. Détection illusoire : un cadre pointé sur un fichier manquant
+     charge une PAGE D'ERREUR, et une page d'erreur déclenche `load` comme
+     n'importe quelle autre. L'écran de secours ne s'affichait donc jamais —
+     le visiteur restait devant un cadre blanc, sans rien à faire.
+     La sonde, elle, sait pour de bon si le dossier existe. On l'attend, et on
+     bascule immédiatement sur le choix manuel quand elle a échoué : plus de
+     neuf secondes d'attente pour rien, et plus d'impasse. */
+  promesseDossier.then(function(){
+    if (urlChargee !== url) return;          /* une autre demande a pris la main */
+    if (!dossierResolu){ montreAbsente(nomSeul); return; }
+
+    /* Filet secondaire : le dossier existe, mais ce fichier-là peut manquer. */
+    minuteurAbsente = setTimeout(function(){
+      if (!cadreCharge) montreAbsente(nomSeul);
+    }, DELAI_ABSENTE);
+
+    poseCadre(encodeURI(DOSSIER_SIMUS + nomSeul) + (complet() ? '?complet=1' : ''));
+  });
 }
+
 
 /* ── Pourquoi RECRÉER le cadre au lieu de lui réaffecter `src` ─────────────
    Mesuré : `history.length` passe de 1 à 2 dès la SECONDE affectation. Chaque
@@ -4142,6 +4288,36 @@ function ouvrePanneauSimu(){
     majDecompte();
   }));
 }
+
+/* Le bouton de l'écran d'absence. Une fois le dossier désigné, on relance le
+   chargement en cours : le visiteur n'a rien d'autre à faire que de le choisir. */
+(function brancheChoixDossier(){
+  const btn   = document.getElementById('btnChoixDossier');
+  const champ = document.getElementById('champChoixDossier');
+  const etat  = document.getElementById('etatChoixDossier');
+  if (!btn || !champ) return;
+
+  btn.addEventListener('click', function(){ champ.click(); });
+
+  champ.addEventListener('change', function(){
+    const trouves = memoriseDossier(champ.files || []);
+    etat.hidden = false;
+    if (trouves === 0){
+      etat.textContent = 'Aucune simulation dans ce dossier. Choisissez celui qui '
+        + 'contient les fichiers « … Bridé.html ».';
+      fichiersChoisis = null;
+      return;
+    }
+    etat.textContent = trouves + ' simulation' + (trouves > 1 ? 's' : '')
+      + ' trouvée' + (trouves > 1 ? 's' : '') + '. Ouverture…';
+    /* On refait le chargement demandé, en passant cette fois par la mémoire. */
+    const memo = urlChargee;
+    urlChargee = '';
+    elAbsente.hidden = true;
+    if (iLance >= 0 && G.rayons[iLance]) chargeUrl(G.rayons[iLance].f.url);
+    else if (memo) chargeUrl(memo.split('|')[0]);
+  });
+})();
 
 /* ══ L'ESSAI ═══════════════════════════════════════════════════════════════
    L'essai se DEMANDE, depuis la fenêtre Licence ou la fenêtre Contact, contre
