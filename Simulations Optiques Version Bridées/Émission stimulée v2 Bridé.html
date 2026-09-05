@@ -4385,13 +4385,14 @@ window.addEventListener('resize',()=>{ const M=MODULES[actif]; if(M.toile) M.toi
      possible depuis une clé USB : chaque fichier y est une origine opaque, la
      page mère ne peut pas scripter ce document.
 
-     CHOIX PROPRE À CETTE SIMULATION : les sept modules restent tous
-     parcourables — c'est l'étendue qui donne envie — et les trois curseurs du
-     premier module restent vivants, pour qu'on manipule vraiment le phénomène.
-     Ce qui est réservé, ce sont les NIVEAUX « Étude » et « Expert » : équations,
-     coefficients, diagrammes de phaseurs et relevés quantitatifs. C'est très
-     exactement ce que la page Licence promet — le phénomène est là, les modules
-     d'analyse en ont été retirés.
+     CHOIX PROPRE À CETTE SIMULATION : ici la vitrine est volontairement
+     COURTE. Deux modules sur sept restent ouverts — « Trois processus » et
+     « L'atome » —, c'est-à-dire le phénomène lui-même, animé. Tout le reste
+     est fermé : les cinq modules d'analyse, les niveaux Étude et Expert, et
+     la totalité des curseurs.
+     Le raisonnement est commercial autant que pédagogique : une version bridée
+     qui reste utilisable ne se vend pas. On montre ce qui donne envie — le
+     mécanisme élémentaire — et on garde ce qui sert à travailler.
 
      PRINCIPE : la version bridée est une VITRINE. On montre le phénomène en
      entier — c'est lui qui convainc — et on n'autorise rien. Les commandes
@@ -4416,8 +4417,10 @@ window.addEventListener('resize',()=>{ const M=MODULES[actif]; if(M.toile) M.toi
      en memoire (adresse `blob:`, qui ne peut pas porter de parametre). */
   if (/(?:^|[?&])complet=1(?:&|$)/.test(location.search)) return;
   if (window.__COHERENCE_COMPLET) return;
-  var GARDE  = ["#k0", "#k1", "#k2"];
-  var VERROU = ['[data-niv="1"]', '[data-niv="2"]'];
+  var GARDE  = [];
+  var VERROU = ['[data-niv="1"]', '[data-niv="2"]',
+                '[data-mod="m2"]', '[data-mod="m3"]', '[data-mod="m4"]',
+                '[data-mod="m5"]', '[data-mod="m6"]'];
   var MASQUE = [];
 
   var bulle = null, minuteur = 0, dernier = 0;
@@ -4447,6 +4450,22 @@ window.addEventListener('resize',()=>{ const M=MODULES[actif]; if(M.toile) M.toi
       bulle.style.transform = 'translateX(-50%) translateY(8px)';
     }, 2600);
   }
+
+  /* ── LE CLIC, INTERCEPTÉ EN PHASE DE CAPTURE ────────────────────────────
+     `disabled` suffit pour un bouton qui porte lui-même son écouteur : le
+     navigateur n'émet alors aucun évènement. Mais cette simulation change de
+     module par DÉLÉGATION — l'écouteur est sur le conteneur, et un évènement
+     qui remonte jusqu'à lui n'a que faire de l'état du bouton d'origine.
+     On intercepte donc en phase de CAPTURE, c'est-à-dire avant que l'évènement
+     n'atteigne le conteneur, et on l'arrête net. */
+  document.addEventListener('click', function(e){
+    if (!e.target || !e.target.closest) return;
+    var verrou = e.target.closest('[data-bride="1"]');
+    if (!verrou) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    signale('Cette partie est reservee a la version complete — essai gratuit sur la page d\u2019accueil.');
+  }, true);
 
   function clavier(e){
     if (e.ctrlKey || e.metaKey || e.altKey) return;
