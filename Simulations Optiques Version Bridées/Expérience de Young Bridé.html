@@ -1512,14 +1512,67 @@ function drawWavefronts(srcX,srcY,slitX,s1y,s2y,screenXd,H,y0){
     ctx.strokeStyle=state.whiteLight?'rgba(255,255,200,0.30)':lambdaToRGB(state.lambda,0.30);
     ctx.lineWidth=1.3;ctx.stroke();
   }
+  /* ── LE FACTEUR D'INCLINAISON DE FRESNEL ─────────────────────────────────
+     Les ondelettes secondaires étaient tracées en CERCLE COMPLET, `arc(…,0,2π)`.
+     Chaque fente rayonnait donc autant vers l'arrière, vers la source, que vers
+     l'écran — elle se lisait comme une source ponctuelle isotrope. C'est très
+     exactement l'objection qu'on a opposée à Huygens : si les ondelettes étaient
+     isotropes, il existerait une onde de retour, et on ne l'observe pas.
+
+     Fresnel a levé la difficulté en pondérant chaque ondelette par un FACTEUR
+     D'INCLINAISON, que Kirchhoff a plus tard justifié à partir de l'équation
+     d'onde :
+
+         K(χ) = (1 + cos χ) / 2 ,   χ mesuré depuis la normale au front d'onde
+
+     soit K = 1 droit devant, 1/2 à 90°, et RIGOUREUSEMENT NUL à 180°. La lumière
+     arrivant de la gauche, la normale est ici l'axe +x : le rayonnement se fait
+     donc vers la droite, et l'onde de retour n'existe pas.
+
+     Ce qui est tracé est une INTENSITÉ, non une amplitude — c'est la brillance
+     d'un trait sur fond noir. On applique donc K², qui vaut 1 vers l'avant, 0,25
+     à 90° et 0,06 à 120°. D'où la gradation franche, et non un halo uniforme.
+
+     Mise en œuvre : un dégradé CONIQUE centré sur la fente porte la loi
+     angulaire, et `globalAlpha` porte l'atténuation avec la distance. Un seul
+     tracé par cercle — donc le même coût qu'avant, alors qu'une découpe en
+     secteurs aurait multiplié les appels par vingt. Repli sur un simple éventail
+     avant si le navigateur ignore les dégradés coniques. */
   const maxR=Math.sqrt((screenXd-slitX)**2+H**2);
+  const rgb = state.whiteLight ? [150,220,255] : lambdaToRgbArr(state.lambda);
+  const conique = typeof ctx.createConicGradient === 'function';
+
   [s1y,s2y].forEach(sy=>{
-    for(let r=(t*speed*1.05)%lam_px;r<maxR;r+=lam_px){
-      const alpha=Math.max(0.14,0.42-r/maxR*0.26);
-      ctx.beginPath();ctx.arc(slitX,sy,r,0,Math.PI*2);
-      ctx.strokeStyle=state.whiteLight?`rgba(150,220,255,${alpha})`:lambdaToRGB(state.lambda,alpha);
-      ctx.lineWidth=1.15;ctx.stroke();
+    let loiAngulaire = null;
+    if (conique){
+      loiAngulaire = ctx.createConicGradient(0, slitX, sy);
+      const N = 32;
+      for (let i=0;i<=N;i++){
+        const u = i/N;
+        const K = (1 + Math.cos(u*2*Math.PI))/2;      /* facteur d'inclinaison */
+        loiAngulaire.addColorStop(u,
+          'rgba('+rgb[0]+','+rgb[1]+','+rgb[2]+','+(K*K).toFixed(3)+')');
+      }
     }
+    for(let r=(t*speed*1.05)%lam_px;r<maxR;r+=lam_px){
+      /* Atténuation avec la distance : l'ondelette s'étale, son intensité baisse.
+         Le plancher garde les fronts lointains lisibles — c'est une figure de
+         cours, pas une photométrie. */
+      const att = Math.max(0.16, 0.62 - r/maxR*0.34);
+      ctx.beginPath();
+      ctx.lineWidth = 1.15;
+      if (conique){
+        ctx.strokeStyle = loiAngulaire;
+        ctx.globalAlpha = att;
+        ctx.arc(slitX,sy,r,0,Math.PI*2);
+      } else {
+        ctx.strokeStyle = state.whiteLight ? 'rgba(150,220,255,'+att+')'
+                                           : lambdaToRGB(state.lambda, att);
+        ctx.arc(slitX,sy,r,-Math.PI/2.1,Math.PI/2.1);
+      }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
   });
 }
 
