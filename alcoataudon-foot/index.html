@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AL Coataudon Foot — Tango &amp; Noir depuis 1966</title>
+<meta name="description" content="AL Coataudon Foot, club de football de Guipavas (Finistère) depuis 1966. Plus de 1000 licenciés, 37 équipes, de l'école de foot aux vétérans.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --orange:#ff6a00;
+  --orange-2:#ff8c1a;
+  --orange-3:#ffb347;
+  --black:#0a0a0a;
+  --black-2:#121212;
+  --black-3:#1b1b1b;
+  --line:rgba(255,255,255,.08);
+  --text:#f4f4f4;
+  --muted:#a3a3a3;
+  --radius:18px;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth;overflow-x:clip}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--black);color:var(--text);line-height:1.6;overflow-x:clip;-webkit-font-smoothing:antialiased}
+img{max-width:100%;display:block}
+a{color:inherit;text-decoration:none}
+::selection{background:var(--orange);color:#000}
+.container{width:min(1200px,100% - 32px);margin-inline:auto}
+h1,h2,h3,.display{font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif;letter-spacing:.02em;line-height:.95;font-weight:400}
+.accent{color:var(--orange)}
+.grad{background:linear-gradient(90deg,var(--orange),var(--orange-3));-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* ---------- Barre de progression ---------- */
+#progress{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--orange),var(--orange-3));z-index:1001;box-shadow:0 0 12px var(--orange)}
+
+/* ---------- Curseur lumineux ---------- */
+#glow{position:fixed;width:500px;height:500px;border-radius:50%;pointer-events:none;z-index:0;
+  background:radial-gradient(circle,rgba(255,106,0,.12),transparent 60%);transform:translate(-50%,-50%);transition:opacity .3s;left:-500px;top:-500px}
+
+/* ---------- Navigation ---------- */
+header{position:fixed;inset:0 0 auto 0;z-index:1000;transition:background .4s var(--ease),padding .4s var(--ease),border-color .4s;padding:22px 0;border-bottom:1px solid transparent}
+header.scrolled{background:rgba(10,10,10,.75);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);padding:12px 0;border-color:var(--line)}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:24px}
+.logo{display:flex;align-items:center;gap:12px;font-weight:800}
+.crest{width:46px;height:46px;flex:none}
+.logo-txt{display:flex;flex-direction:column;line-height:1}
+.logo-txt b{font-family:'Bebas Neue',Impact,sans-serif;font-size:1.6rem;font-weight:400;letter-spacing:.04em}
+.logo-txt small{font-size:.65rem;color:var(--orange);letter-spacing:.25em;text-transform:uppercase}
+.menu{display:flex;gap:6px;list-style:none}
+.menu a{position:relative;padding:10px 14px;font-size:.88rem;font-weight:600;color:#ddd;border-radius:999px;transition:color .3s}
+.menu a::after{content:"";position:absolute;left:14px;right:14px;bottom:5px;height:2px;background:var(--orange);transform:scaleX(0);transform-origin:right;transition:transform .4s var(--ease)}
+.menu a:hover,.menu a.active{color:#fff}
+.menu a:hover::after,.menu a.active::after{transform:scaleX(1);transform-origin:left}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:14px 26px;border-radius:999px;font-weight:700;font-size:.92rem;border:none;cursor:pointer;transition:transform .3s var(--ease),box-shadow .3s,background .3s;position:relative;overflow:hidden;font-family:inherit}
+.btn-primary{background:var(--orange);color:#000;box-shadow:0 10px 30px -10px rgba(255,106,0,.8)}
+.btn-primary:hover{box-shadow:0 16px 40px -10px rgba(255,106,0,1)}
+.btn-primary::before{content:"";position:absolute;inset:0;background:linear-gradient(120deg,transparent 30%,rgba(255,255,255,.5),transparent 70%);transform:translateX(-120%);transition:transform .7s var(--ease)}
+.btn-primary:hover::before{transform:translateX(120%)}
+.btn-ghost{border:1.5px solid rgba(255,255,255,.25);color:#fff;background:transparent}
+.btn-ghost:hover{border-color:var(--orange);color:var(--orange)}
+.btn svg{width:18px;height:18px;transition:transform .3s var(--ease)}
+.btn:hover svg{transform:translateX(4px)}
+.burger{display:none;width:44px;height:44px;border-radius:12px;background:var(--black-3);border:1px solid var(--line);cursor:pointer;position:relative}
+.burger span{position:absolute;left:12px;right:12px;height:2px;background:#fff;transition:transform .4s var(--ease),opacity .3s}
+.burger span:nth-child(1){top:15px}.burger span:nth-child(2){top:21px}.burger span:nth-child(3){top:27px}
+.burger.open span:nth-child(1){transform:translateY(6px) rotate(45deg)}
+.burger.open span:nth-child(2){opacity:0}
+.burger.open span:nth-child(3){transform:translateY(-6px) rotate(-45deg)}
+
+/* ---------- Hero ---------- */
+.hero{position:relative;min-height:100vh;min-height:100svh;display:flex;align-items:center;overflow:hidden;padding:130px 0 80px}
+#pitch{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+.hero::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 70% 40%,rgba(255,106,0,.22),transparent 55%),linear-gradient(180deg,transparent 60%,var(--black));z-index:1;pointer-events:none}
+.hero-inner{position:relative;z-index:2;display:grid;grid-template-columns:1.25fr .75fr;gap:40px;align-items:center}
+.tag{display:inline-flex;align-items:center;gap:10px;padding:8px 16px;border-radius:999px;background:rgba(255,106,0,.1);border:1px solid rgba(255,106,0,.35);color:var(--orange-3);font-size:.78rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase}
+.tag i{width:8px;height:8px;border-radius:50%;background:var(--orange);box-shadow:0 0 0 0 rgba(255,106,0,.7);animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 12px rgba(255,106,0,0)}100%{box-shadow:0 0 0 0 rgba(255,106,0,0)}}
+.hero h1{font-size:clamp(4rem,11vw,9.5rem);margin:22px 0 10px}
+.hero h1 .line{display:block;overflow:hidden}
+.hero h1 .line span{display:inline-block;transform:translateY(110%);animation:rise 1.1s var(--ease) forwards}
+.hero h1 .line:nth-child(2) span{animation-delay:.12s}
+.hero h1 .line:nth-child(3) span{animation-delay:.24s}
+@keyframes rise{to{transform:translateY(0)}}
+.outline{-webkit-text-stroke:2px var(--orange);color:transparent}
+.hero p.lead{font-size:clamp(1rem,1.6vw,1.2rem);color:#cfcfcf;max-width:560px;margin-bottom:34px;opacity:0;animation:fade 1s .6s var(--ease) forwards}
+.hero .ctas{display:flex;gap:14px;flex-wrap:wrap;opacity:0;animation:fade 1s .8s var(--ease) forwards}
+@keyframes fade{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+.hero-card{background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.01));border:1px solid var(--line);border-radius:24px;padding:28px;backdrop-filter:blur(10px);opacity:0;animation:fade 1s 1s var(--ease) forwards}
+.hero-card h4{font-size:.72rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:18px;display:flex;justify-content:space-between}
+.hero-card h4 em{font-style:normal;color:var(--orange)}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;text-align:center;gap:10px}
+.vs .team{display:flex;flex-direction:column;align-items:center;gap:10px;font-weight:700;font-size:.9rem}
+.vs .badge{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;font-family:'Bebas Neue',Impact,sans-serif;font-size:1.5rem;background:var(--black-3);border:2px solid var(--line)}
+.vs .badge.home{background:var(--orange);color:#000;border-color:var(--orange)}
+.vs .mid{font-family:'Bebas Neue',Impact,sans-serif;font-size:2.4rem;color:var(--orange)}
+.countdown{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:24px}
+.countdown div{background:var(--black-2);border:1px solid var(--line);border-radius:12px;padding:10px 4px;text-align:center}
+.countdown b{display:block;font-family:'Bebas Neue',Impact,sans-serif;font-size:1.9rem;font-weight:400;line-height:1}
+.countdown small{font-size:.62rem;color:var(--muted);text-transform:uppercase;letter-spacing:.12em}
+.hero-card .where{margin-top:18px;font-size:.82rem;color:var(--muted);display:flex;gap:8px;align-items:center}
+.scroll-ind{position:absolute;bottom:28px;left:50%;transform:translateX(-50%);z-index:2;width:26px;height:42px;border:2px solid rgba(255,255,255,.3);border-radius:14px}
+.scroll-ind::after{content:"";position:absolute;top:8px;left:50%;width:4px;height:8px;margin-left:-2px;border-radius:2px;background:var(--orange);animation:scroll 1.8s infinite}
+@keyframes scroll{0%{opacity:0;transform:translateY(0)}40%{opacity:1}100%{opacity:0;transform:translateY(14px)}}
+
+/* ---------- Bandeau défilant ---------- */
+.marquee{background:var(--orange);color:#000;overflow:hidden;transform:rotate(-2deg) scale(1.05);margin:-30px 0 40px;position:relative;z-index:3;box-shadow:0 20px 50px -20px rgba(255,106,0,.6)}
+.marquee-track{display:flex;width:max-content;animation:marquee 30s linear infinite}
+.marquee span{font-family:'Bebas Neue',Impact,sans-serif;font-size:2.2rem;padding:12px 26px;white-space:nowrap;display:flex;align-items:center;gap:26px}
+.marquee span::after{content:"★";font-size:1.2rem}
+@keyframes marquee{to{transform:translateX(-50%)}}
+
+/* ---------- Sections ---------- */
+section{position:relative;z-index:1}
+.section{padding:110px 0}
+.section-head{display:flex;justify-content:space-between;align-items:end;gap:30px;margin-bottom:56px;flex-wrap:wrap}
+.eyebrow{font-size:.78rem;font-weight:700;letter-spacing:.25em;text-transform:uppercase;color:var(--orange);display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.eyebrow::before{content:"";width:34px;height:2px;background:var(--orange)}
+.section-head h2{font-size:clamp(2.8rem,6vw,5rem)}
+.section-head p{max-width:440px;color:var(--muted)}
+
+/* Révélation au scroll */
+.reveal{opacity:0;transform:translateY(40px);transition:opacity 1s var(--ease),transform 1s var(--ease)}
+.reveal.in{opacity:1;transform:none}
+.reveal-l{opacity:0;transform:translateX(-50px);transition:opacity 1s var(--ease),transform 1s var(--ease)}
+.reveal-r{opacity:0;transform:translateX(50px);transition:opacity 1s var(--ease),transform 1s var(--ease)}
+.reveal-l.in,.reveal-r.in{opacity:1;transform:none}
+
+/* ---------- Chiffres ---------- */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.stat{background:var(--black);padding:40px 28px;position:relative;overflow:hidden;transition:background .4s}
+.stat::before{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--orange);transform:scaleX(0);transform-origin:left;transition:transform .6s var(--ease)}
+.stat:hover{background:var(--black-2)}
+.stat:hover::before{transform:scaleX(1)}
+.stat b{font-family:'Bebas Neue',Impact,sans-serif;font-weight:400;font-size:clamp(3rem,6vw,4.6rem);line-height:1;display:block}
+.stat b sup{color:var(--orange);font-size:.5em}
+.stat > span{color:var(--muted);font-size:.9rem;font-weight:500}
+
+/* ---------- Club ---------- */
+.club-grid{display:grid;grid-template-columns:1fr 1fr;gap:70px;align-items:center}
+.club-visual{position:relative;aspect-ratio:4/5;border-radius:28px;overflow:hidden;background:linear-gradient(145deg,#1d1d1d,#0c0c0c);border:1px solid var(--line)}
+.club-visual svg{position:absolute;inset:0;width:100%;height:100%}
+.club-visual .stamp{position:absolute;right:-30px;bottom:-30px;width:180px;height:180px;animation:spin 18s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.club-visual .year{position:absolute;left:30px;top:30px;font-family:'Bebas Neue',Impact,sans-serif;font-size:7rem;line-height:.8;color:var(--orange)}
+.club-visual .year small{display:block;font-size:1.2rem;color:#fff;letter-spacing:.2em}
+.club-txt h2{font-size:clamp(2.6rem,5vw,4.4rem);margin-bottom:24px}
+.club-txt p{color:#cfcfcf;margin-bottom:18px}
+.values{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:30px 0}
+.value{padding:20px;border-radius:16px;background:var(--black-2);border:1px solid var(--line);transition:transform .4s var(--ease),border-color .4s}
+.value:hover{transform:translateY(-6px);border-color:rgba(255,106,0,.5)}
+.value .ico{width:40px;height:40px;border-radius:12px;background:rgba(255,106,0,.12);display:grid;place-items:center;margin-bottom:12px;color:var(--orange)}
+.value .ico svg{width:22px;height:22px}
+.value b{display:block;font-size:.98rem}
+.value small{color:var(--muted);font-size:.8rem}
+
+/* ---------- Timeline ---------- */
+.timeline{position:relative;margin-top:30px;padding-left:30px}
+.timeline::before{content:"";position:absolute;left:6px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--orange),transparent)}
+.tl-item{position:relative;padding-bottom:22px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:5px;width:14px;height:14px;border-radius:50%;background:var(--black);border:3px solid var(--orange)}
+.tl-item b{font-family:'Bebas Neue',Impact,sans-serif;font-size:1.5rem;font-weight:400;color:var(--orange);margin-right:10px}
+.tl-item span{color:#d6d6d6}
+
+/* ---------- Équipes ---------- */
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:34px}
+.filter{padding:10px 20px;border-radius:999px;border:1px solid var(--line);background:var(--black-2);color:#ccc;font-weight:600;font-size:.86rem;cursor:pointer;transition:all .3s var(--ease);font-family:inherit}
+.filter:hover{border-color:var(--orange);color:#fff}
+.filter.active{background:var(--orange);border-color:var(--orange);color:#000}
+.teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:20px}
+.team-card{position:relative;padding:30px;border-radius:var(--radius);background:var(--black-2);border:1px solid var(--line);overflow:hidden;transition:transform .5s var(--ease),border-color .4s,opacity .4s;transform-style:preserve-3d;min-height:230px;display:flex;flex-direction:column}
+.team-card.hide{display:none}
+.team-card::before{content:"";position:absolute;inset:0;background:radial-gradient(400px circle at var(--mx,50%) var(--my,50%),rgba(255,106,0,.18),transparent 40%);opacity:0;transition:opacity .4s}
+.team-card:hover{border-color:rgba(255,106,0,.45)}
+.team-card:hover::before{opacity:1}
+.team-card .cat{font-size:.72rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--orange)}
+.team-card h3{font-size:2.6rem;margin:10px 0 8px}
+.team-card p{color:var(--muted);font-size:.9rem;flex:1}
+.team-card .meta{display:flex;justify-content:space-between;align-items:center;margin-top:20px;padding-top:16px;border-top:1px solid var(--line);font-size:.82rem;color:#bbb}
+.team-card .arrow{width:36px;height:36px;border-radius:50%;background:var(--black-3);display:grid;place-items:center;transition:background .3s,transform .4s var(--ease)}
+.team-card:hover .arrow{background:var(--orange);color:#000;transform:rotate(-45deg)}
+.team-card .big{position:absolute;right:-10px;top:-20px;font-family:'Bebas Neue',Impact,sans-serif;font-size:8rem;color:rgba(255,255,255,.03);pointer-events:none;transition:color .4s}
+.team-card:hover .big{color:rgba(255,106,0,.08)}
+
+/* ---------- Matchs ---------- */
+.matches-wrap{display:grid;grid-template-columns:1.2fr .8fr;gap:24px}
+.panel{background:var(--black-2);border:1px solid var(--line);border-radius:var(--radius);padding:28px}
+.panel h3{font-size:1.9rem;margin-bottom:20px;display:flex;justify-content:space-between;align-items:center}
+.panel h3 small{font-family:'Inter';font-size:.72rem;color:var(--muted);letter-spacing:.12em;text-transform:uppercase}
+.tabs{display:flex;gap:6px;background:var(--black);padding:5px;border-radius:999px;width:max-content;margin-bottom:20px;position:relative}
+.tab{padding:8px 18px;border-radius:999px;font-size:.82rem;font-weight:700;background:none;border:none;color:#aaa;cursor:pointer;position:relative;z-index:1;transition:color .3s;font-family:inherit}
+.tab.active{color:#000}
+.tab-pill{position:absolute;top:5px;bottom:5px;border-radius:999px;background:var(--orange);transition:left .4s var(--ease),width .4s var(--ease)}
+.match{display:grid;grid-template-columns:80px 1fr auto;gap:16px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line);animation:fade .5s var(--ease) both}
+.match:last-child{border-bottom:none}
+.match .date{text-align:center;background:var(--black);border-radius:12px;padding:8px 0}
+.match .date b{display:block;font-family:'Bebas Neue',Impact,sans-serif;font-size:1.8rem;font-weight:400;line-height:1;color:var(--orange)}
+.match .date small{font-size:.66rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+.match .teams-l{font-weight:600;font-size:.95rem}
+.match .teams-l small{display:block;color:var(--muted);font-weight:500;font-size:.78rem;margin-top:2px}
+.score{font-family:'Bebas Neue',Impact,sans-serif;font-size:1.6rem;padding:4px 14px;border-radius:10px;background:var(--black)}
+.score.w{color:#000;background:var(--orange)}
+.score.time{font-size:1.2rem;color:#ddd}
+.table{width:100%;border-collapse:collapse;font-size:.88rem}
+.table th{text-align:left;font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding:8px 6px;border-bottom:1px solid var(--line)}
+.table td{padding:12px 6px;border-bottom:1px solid var(--line)}
+.table tr.us td{color:var(--orange);font-weight:700}
+.table tr.us{background:rgba(255,106,0,.06)}
+.table td:last-child,.table th:last-child{text-align:right;font-weight:700}
+.note{font-size:.75rem;color:#777;margin-top:14px;font-style:italic}
+
+/* ---------- Trophée ---------- */
+.trophy{position:relative;border-radius:30px;overflow:hidden;padding:80px 60px;background:linear-gradient(120deg,#ff6a00,#ff3d00 50%,#1a0a00);color:#000;display:grid;grid-template-columns:1.3fr .7fr;gap:40px;align-items:center}
+.trophy::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(-45deg,rgba(0,0,0,.05) 0 2px,transparent 2px 22px)}
+.trophy > *{position:relative}
+.trophy h2{font-size:clamp(3rem,7vw,6rem)}
+.trophy p{font-weight:500;font-size:1.08rem;max-width:520px;margin:16px 0 28px}
+.trophy .btn{background:#000;color:#fff}
+.trophy .cup{width:100%;max-width:280px;margin-inline:auto;animation:float 5s ease-in-out infinite;filter:drop-shadow(0 30px 40px rgba(0,0,0,.45))}
+@keyframes float{50%{transform:translateY(-16px) rotate(2deg)}}
+
+/* ---------- Actus ---------- */
+.news{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:22px}
+.news-card{border-radius:var(--radius);overflow:hidden;background:var(--black-2);border:1px solid var(--line);display:flex;flex-direction:column;transition:transform .5s var(--ease),border-color .4s}
+.news-card:hover{transform:translateY(-8px);border-color:rgba(255,106,0,.45)}
+.news-card .thumb{aspect-ratio:16/10;position:relative;overflow:hidden}
+.news-card .thumb > div{position:absolute;inset:0;transition:transform .8s var(--ease)}
+.news-card:hover .thumb > div{transform:scale(1.08)}
+.news-card .thumb .lbl{position:absolute;left:16px;top:16px;z-index:2;background:var(--orange);color:#000;font-weight:800;font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;padding:6px 12px;border-radius:999px}
+.news-card .body{padding:24px;flex:1;display:flex;flex-direction:column}
+.news-card h3{font-size:1.8rem;margin-bottom:10px;transition:color .3s}
+.news-card:hover h3{color:var(--orange)}
+.news-card p{color:var(--muted);font-size:.9rem;flex:1}
+.news-card .more{margin-top:18px;font-weight:700;font-size:.85rem;color:var(--orange);display:inline-flex;gap:8px;align-items:center}
+.th1{background:radial-gradient(circle at 30% 30%,#ff8c1a,#a33a00 60%,#1a0a00)}
+.th2{background:linear-gradient(135deg,#1c1c1c,#2a2a2a),#111}
+.th3{background:conic-gradient(from 200deg at 70% 60%,#ff6a00,#111 30%,#222 60%,#ff6a00)}
+.news-card .thumb svg{position:absolute;inset:0;width:100%;height:100%;z-index:1}
+
+/* ---------- Boutique ---------- */
+.shop{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+.product{border-radius:var(--radius);background:var(--black-2);border:1px solid var(--line);padding:22px;text-align:center;transition:transform .5s var(--ease),border-color .4s}
+.product:hover{transform:translateY(-8px);border-color:rgba(255,106,0,.45)}
+.product .pic{aspect-ratio:1;border-radius:14px;background:radial-gradient(circle at 50% 40%,#2a2a2a,#121212);display:grid;place-items:center;margin-bottom:18px;overflow:hidden}
+.product .pic svg{width:70%;transition:transform .6s var(--ease)}
+.product:hover .pic svg{transform:scale(1.1) rotate(-4deg)}
+.product b{display:block;font-size:1rem}
+.product small{color:var(--muted)}
+
+/* ---------- Partenaires ---------- */
+.partners{overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
+.partners-track{display:flex;gap:20px;width:max-content;animation:marquee 40s linear infinite}
+.partners:hover .partners-track{animation-play-state:paused}
+.partner{width:210px;height:100px;border-radius:16px;border:1px dashed rgba(255,255,255,.15);display:grid;place-items:center;font-family:'Bebas Neue',Impact,sans-serif;font-size:1.4rem;color:#666;transition:color .3s,border-color .3s}
+.partner:hover{color:var(--orange);border-color:var(--orange)}
+
+/* ---------- Contact ---------- */
+.contact-grid{display:grid;grid-template-columns:1fr 1fr;gap:30px}
+.info-list{display:grid;gap:14px;margin-top:20px}
+.info{display:flex;gap:16px;align-items:center;padding:18px;border-radius:16px;background:var(--black-2);border:1px solid var(--line);transition:border-color .3s,transform .4s var(--ease)}
+.info:hover{border-color:rgba(255,106,0,.45);transform:translateX(6px)}
+.info .ico{width:46px;height:46px;flex:none;border-radius:12px;background:rgba(255,106,0,.12);color:var(--orange);display:grid;place-items:center}
+.info .ico svg{width:22px;height:22px}
+.info small{display:block;color:var(--muted);font-size:.76rem;text-transform:uppercase;letter-spacing:.12em}
+.info b{font-weight:600}
+form{display:grid;gap:14px}
+.field{position:relative}
+.field input,.field textarea,.field select{width:100%;padding:22px 18px 10px;border-radius:14px;background:var(--black-2);border:1px solid var(--line);color:#fff;font:inherit;font-size:.95rem;outline:none;transition:border-color .3s,box-shadow .3s;resize:vertical}
+.field select{padding:16px 18px;appearance:none}
+.field label{position:absolute;left:18px;top:16px;color:var(--muted);font-size:.92rem;pointer-events:none;transition:all .25s var(--ease)}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--orange);box-shadow:0 0 0 4px rgba(255,106,0,.15)}
+.field input:focus + label,.field input:not(:placeholder-shown) + label,.field textarea:focus + label,.field textarea:not(:placeholder-shown) + label{top:6px;font-size:.7rem;color:var(--orange);letter-spacing:.08em}
+.map{border-radius:var(--radius);overflow:hidden;border:1px solid var(--line);height:260px;margin-top:14px;filter:grayscale(1) invert(.92) contrast(.9) sepia(.3) hue-rotate(-10deg)}
+.map iframe{width:100%;height:100%;border:0}
+.toast{position:fixed;bottom:30px;left:50%;transform:translate(-50%,150%);background:var(--orange);color:#000;font-weight:700;padding:16px 26px;border-radius:999px;z-index:2000;transition:transform .5s var(--ease),visibility .5s;visibility:hidden;box-shadow:0 20px 40px -10px rgba(255,106,0,.6)}
+.toast.show{transform:translate(-50%,0);visibility:visible}
+
+/* ---------- Footer ---------- */
+footer{border-top:1px solid var(--line);padding:70px 0 30px;margin-top:60px;position:relative;z-index:1}
+.foot-big{font-family:'Bebas Neue',Impact,sans-serif;font-size:clamp(4rem,15vw,13rem);line-height:.8;text-align:center;background:linear-gradient(180deg,#2a2a2a,transparent);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:50px;user-select:none}
+.foot-grid{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:30px}
+.foot-grid h5{font-size:.78rem;letter-spacing:.2em;text-transform:uppercase;color:var(--orange);margin-bottom:16px}
+.foot-grid ul{list-style:none;display:grid;gap:10px}
+.foot-grid a{color:#bbb;font-size:.9rem;transition:color .3s}
+.foot-grid a:hover{color:var(--orange)}
+.socials{display:flex;gap:10px;margin-top:18px}
+.socials a{width:42px;height:42px;border-radius:12px;background:var(--black-2);border:1px solid var(--line);display:grid;place-items:center;transition:all .3s var(--ease)}
+.socials a:hover{background:var(--orange);color:#000;transform:translateY(-4px)}
+.socials svg{width:18px;height:18px}
+.copy{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:50px;padding-top:24px;border-top:1px solid var(--line);color:#777;font-size:.82rem}
+#top{position:fixed;right:22px;bottom:22px;width:50px;height:50px;border-radius:50%;background:var(--orange);color:#000;border:none;cursor:pointer;z-index:999;display:grid;place-items:center;transform:scale(0);transition:transform .4s var(--ease);box-shadow:0 10px 30px -8px rgba(255,106,0,.8)}
+#top.show{transform:scale(1)}
+#top svg{width:22px;height:22px}
+
+/* ---------- Responsive ---------- */
+@media (max-width:1000px){
+  .hero-inner,.club-grid,.matches-wrap,.contact-grid,.trophy{grid-template-columns:1fr}
+  .news{grid-template-columns:1fr 1fr}
+  .news-card:first-child{grid-column:1/-1}
+  .shop{grid-template-columns:repeat(2,1fr)}
+  .foot-grid{grid-template-columns:1fr 1fr}
+  .trophy{padding:56px 32px}
+  .club-visual{aspect-ratio:16/11}
+}
+@media (max-width:860px){
+  .burger{display:block}
+  .nav > .btn{display:none}
+  .menu{position:fixed;inset:0;background:rgba(10,10,10,.97);backdrop-filter:blur(20px);flex-direction:column;align-items:center;justify-content:center;gap:4px;clip-path:circle(0 at calc(100% - 38px) 38px);transition:clip-path .7s var(--ease);z-index:-1}
+  .menu.open{clip-path:circle(150% at calc(100% - 38px) 38px)}
+  .menu a{font-family:'Bebas Neue',Impact,sans-serif;font-size:2.6rem;font-weight:400}
+  .stats{grid-template-columns:1fr 1fr}
+  .values{grid-template-columns:1fr}
+}
+@media (max-width:560px){
+  .news,.shop{grid-template-columns:1fr}
+  .foot-grid{grid-template-columns:1fr}
+  .section{padding:80px 0}
+  .match{grid-template-columns:64px 1fr auto;gap:10px}
+  .hero-card{padding:20px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+  .reveal,.reveal-l,.reveal-r{opacity:1;transform:none}
+}
+</style>
+</head>
+<body>
+
+<div id="progress"></div>
+<div id="glow"></div>
+
+<!-- ================= NAVIGATION ================= -->
+<header id="header">
+  <div class="container nav">
+    <a href="#accueil" class="logo" aria-label="AL Coataudon Foot — accueil">
+      <svg class="crest" viewBox="0 0 64 64" aria-hidden="true">
+        <defs><linearGradient id="cg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb347"/><stop offset="1" stop-color="#ff6a00"/></linearGradient></defs>
+        <path d="M32 2 58 10v22c0 15-11 25-26 30C17 57 6 47 6 32V10Z" fill="url(#cg)"/>
+        <path d="M32 8 52 14v18c0 11-8 19-20 23-12-4-20-12-20-23V14Z" fill="#0a0a0a"/>
+        <text x="32" y="38" text-anchor="middle" font-family="Bebas Neue" font-size="20" fill="#ff6a00">ALC</text>
+        <text x="32" y="48" text-anchor="middle" font-family="Inter" font-weight="700" font-size="6" fill="#fff">1966</text>
+      </svg>
+      <span class="logo-txt"><b>AL Coataudon</b><small>Foot · Guipavas</small></span>
+    </a>
+    <ul class="menu" id="menu">
+      <li><a href="#accueil" class="active">Accueil</a></li>
+      <li><a href="#club">Le Club</a></li>
+      <li><a href="#equipes">Équipes</a></li>
+      <li><a href="#matchs">Matchs</a></li>
+      <li><a href="#actus">Actus</a></li>
+      <li><a href="#boutique">Boutique</a></li>
+      <li><a href="#contact">Contact</a></li>
+    </ul>
+    <a href="#contact" class="btn btn-primary magnetic">Nous rejoindre
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    <button class="burger" id="burger" aria-label="Ouvrir le menu"><span></span><span></span><span></span></button>
+  </div>
+</header>
+
+<!-- ================= HERO ================= -->
+<section class="hero" id="accueil">
+  <canvas id="pitch"></canvas>
+  <div class="container hero-inner">
+    <div>
+      <span class="tag"><i></i> Saison 2026 / 2027</span>
+      <h1>
+        <span class="line"><span>Tango</span></span>
+        <span class="line"><span class="outline">&amp; Noir</span></span>
+        <span class="line"><span class="grad">depuis 1966</span></span>
+      </h1>
+      <p class="lead">Plus qu'un club, une famille. Depuis Kerlaurent, l'AL Coataudon accueille joueuses et joueurs de tous âges dans un esprit de <strong>plaisir, de progression et de respect</strong>.</p>
+      <div class="ctas">
+        <a href="#equipes" class="btn btn-primary magnetic">Découvrir nos équipes
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a href="#matchs" class="btn btn-ghost magnetic">Calendrier</a>
+      </div>
+    </div>
+    <aside class="hero-card" aria-label="Prochain match">
+      <h4>Prochain match <em>Régional 3</em></h4>
+      <div class="vs">
+        <div class="team"><div class="badge home">ALC</div>AL Coataudon</div>
+        <div class="mid">VS</div>
+        <div class="team"><div class="badge">ADV</div>Adversaire</div>
+      </div>
+      <div class="countdown" id="countdown">
+        <div><b data-u="d">00</b><small>Jours</small></div>
+        <div><b data-u="h">00</b><small>Heures</small></div>
+        <div><b data-u="m">00</b><small>Min</small></div>
+        <div><b data-u="s">00</b><small>Sec</small></div>
+      </div>
+      <div class="where">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ff6a00" stroke-width="2"><path d="M12 22s7-7.5 7-13a7 7 0 1 0-14 0c0 5.5 7 13 7 13Z"/><circle cx="12" cy="9" r="2.5"/></svg>
+        Stade de Kerlaurent · Dimanche 15h00
+      </div>
+    </aside>
+  </div>
+  <div class="scroll-ind" aria-hidden="true"></div>
+</section>
+
+<div class="marquee" aria-hidden="true">
+  <div class="marquee-track">
+    <span>Allez l'ALC</span><span>Tango &amp; Noir</span><span>Plaisir · Progression · Respect</span><span>Champions du Finistère 2024</span><span>Kerlaurent</span><span>1000+ licenciés</span>
+    <span>Allez l'ALC</span><span>Tango &amp; Noir</span><span>Plaisir · Progression · Respect</span><span>Champions du Finistère 2024</span><span>Kerlaurent</span><span>1000+ licenciés</span>
+  </div>
+</div>
+
+<!-- ================= CHIFFRES ================= -->
+<section class="section" style="padding-top:60px">
+  <div class="container">
+    <div class="stats reveal">
+      <div class="stat"><b><span class="count" data-to="1966" data-from="1900">1966</span></b><span>Année de création</span></div>
+      <div class="stat"><b><span class="count" data-to="1000">1000</span><sup>+</sup></b><span>Licenciés chaque saison</span></div>
+      <div class="stat"><b><span class="count" data-to="37">37</span></b><span>Équipes engagées</span></div>
+      <div class="stat"><b><span class="count" data-to="100">100</span><sup>+</sup></b><span>Éducateurs &amp; bénévoles</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= LE CLUB ================= -->
+<section class="section" id="club">
+  <div class="container club-grid">
+    <div class="club-visual reveal-l">
+      <svg viewBox="0 0 400 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <g stroke="rgba(255,106,0,.35)" stroke-width="2" fill="none">
+          <rect x="30" y="40" width="340" height="420" rx="4"/>
+          <line x1="30" y1="250" x2="370" y2="250"/>
+          <circle cx="200" cy="250" r="60"/>
+          <rect x="110" y="40" width="180" height="70"/>
+          <rect x="110" y="390" width="180" height="70"/>
+          <rect x="155" y="40" width="90" height="28"/>
+          <rect x="155" y="432" width="90" height="28"/>
+        </g>
+        <circle cx="200" cy="250" r="5" fill="#ff6a00"/>
+      </svg>
+      <div class="year">1966<small>Guipavas · 29</small></div>
+      <svg class="stamp" viewBox="0 0 200 200" aria-hidden="true">
+        <defs><path id="circ" d="M100,100 m-75,0 a75,75 0 1,1 150,0 a75,75 0 1,1 -150,0"/></defs>
+        <circle cx="100" cy="100" r="95" fill="#ff6a00"/>
+        <text font-family="Bebas Neue" font-size="22" letter-spacing="5" fill="#000"><textPath href="#circ">AL COATAUDON • TANGO &amp; NOIR • KERLAURENT • </textPath></text>
+        <text x="100" y="112" text-anchor="middle" font-family="Bebas Neue" font-size="40" fill="#000">ALC</text>
+      </svg>
+    </div>
+    <div class="club-txt reveal-r">
+      <div class="eyebrow">Le club</div>
+      <h2>Le plus grand club <span class="accent">de Bretagne</span> en nombre de licenciés</h2>
+      <p>Association sportive basée à Guipavas, l'AL Coataudon accompagne chaque saison plus d'un millier de licenciés, de l'École de Foot jusqu'aux vétérans, sur les terrains du Stade de Kerlaurent.</p>
+      <p>Seniors masculins en Régional 3, féminines en District 1, une école de foot labellisée par sa passion : ici chacun trouve sa place, du loisir à la compétition.</p>
+      <div class="values">
+        <div class="value"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-8-5-8-11a5 5 0 0 1 8-4 5 5 0 0 1 8 4c0 6-8 11-8 11Z"/></svg></div><b>Plaisir</b><small>Jouer avant tout</small></div>
+        <div class="value"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></div><b>Progression</b><small>Former chaque joueur</small></div>
+        <div class="value"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5z"/></svg></div><b>Respect</b><small>Sur et hors terrain</small></div>
+      </div>
+      <div class="timeline">
+        <div class="tl-item"><b>1966</b><span>Création de l'AL Coataudon à Guipavas</span></div>
+        <div class="tl-item"><b>2024</b><span>Vainqueur de la Coupe du Finistère face à l'Étoile Saint-Laurent</span></div>
+        <div class="tl-item"><b>Aujourd'hui</b><span>1000+ licenciés, 37 équipes, Seniors M1 en Régional 3</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= ÉQUIPES ================= -->
+<section class="section" id="equipes" style="background:linear-gradient(180deg,transparent,#0e0e0e 20%,#0e0e0e 80%,transparent)">
+  <div class="container">
+    <div class="section-head reveal">
+      <div><div class="eyebrow">Nos équipes</div><h2>37 équipes,<br><span class="accent">une seule couleur</span></h2></div>
+      <p>Du premier ballon touché à l'École de Foot jusqu'au Walking Football, l'ALC propose une pratique adaptée à chaque âge et à chaque niveau.</p>
+    </div>
+    <div class="filters reveal" role="tablist">
+      <button class="filter active" data-f="all">Toutes</button>
+      <button class="filter" data-f="ecole">École de foot</button>
+      <button class="filter" data-f="jeunes">Jeunes</button>
+      <button class="filter" data-f="seniors">Seniors</button>
+      <button class="filter" data-f="feminines">Féminines</button>
+      <button class="filter" data-f="loisir">Loisir</button>
+    </div>
+    <div class="teams" id="teams">
+      <article class="team-card reveal" data-c="seniors"><span class="big">M1</span><span class="cat">Seniors</span><h3>Seniors M1</h3><p>L'équipe fanion du club, engagée en Régional 3 de la Ligue de Bretagne.</p><div class="meta"><span>Régional 3</span><span class="arrow">→</span></div></article>
+      <article class="team-card reveal" data-c="seniors"><span class="big">M2</span><span class="cat">Seniors</span><h3>Seniors réserves</h3><p>Les équipes réserves, tremplin vers l'équipe première et cœur du collectif senior.</p><div class="meta"><span>District 29</span><span class="arrow">→</span></div></article>
+      <article class="team-card reveal" data-c="feminines"><span class="big">F1</span><span class="cat">Féminines</span><h3>Seniors F1</h3><p>Le football féminin en plein essor au club, l'équipe première évolue en District 1.</p><div class="meta"><span>District 1 Féminine</span><span class="arrow">→</span></div></article>
+      <article class="team-card reveal" data-c="feminines"><span class="big">FJ</span><span class="cat">Féminines</span><h3>Jeunes féminines</h3><p>Des catégories dédiées pour que les filles découvrent et progressent dans un cadre adapté.</p><div class="meta"><span>U11F → U18F</span><span class="arrow">→</span></div></article>
+      <article class="team-card reveal" data-c="ecole"><span class="big">U7</span><span class="cat">École de foot</span><h3>U6 – U9</h3><p>Découverte du ballon par le jeu, plateaux et premiers matchs dans la bonne humeur.</p><div class="meta"><span>Foot animation</span><span class="arrow">→</span></div></article>
+      <article class="team-card reveal" data-c="ecole"><span class="big">U11</span><span class="cat">École de foot</span><h3>U10 – U13</h3><p>Apprentissage technique, jeu à 8 et premières compétitions encadrées par nos éducateurs.</p><div class="meta"><span>Foot à 8</span><span class="arrow">→</span></div></article>
+      <article class="team-card reveal" data-c="jeunes"><span class="big">U15</span><span class="cat">Jeunes</span><h3>U14 – U18</h3><p>Pré-formation et formation : exigence, tactique et esprit d'équipe pour préparer l'avenir.</p><div class="meta"><span>Foot à 11</span><span class="arrow">→</span></div></article>
+      <article class="team-card reveal" data-c="loisir"><span class="big">VET</span><span class="cat">Loisir</span><h3>Vétérans</h3><p>Le plaisir du jeu et de la convivialité, toujours sous les couleurs Tango &amp; Noir.</p><div class="meta"><span>Loisir</span><span class="arrow">→</span></div></article>
+      <article class="team-card reveal" data-c="loisir"><span class="big">WF</span><span class="cat">Loisir</span><h3>Walking Football</h3><p>Le foot en marchant : sans contact, accessible à tous et excellent pour la santé.</p><div class="meta"><span>Tous âges</span><span class="arrow">→</span></div></article>
+    </div>
+  </div>
+</section>
+
+<!-- ================= MATCHS ================= -->
+<section class="section" id="matchs">
+  <div class="container">
+    <div class="section-head reveal">
+      <div><div class="eyebrow">Calendrier</div><h2>Matchs &amp; <span class="accent">résultats</span></h2></div>
+      <p>Suivez les rencontres de nos équipes chaque week-end à Kerlaurent et à l'extérieur.</p>
+    </div>
+    <div class="matches-wrap">
+      <div class="panel reveal-l">
+        <div class="tabs" id="tabs">
+          <div class="tab-pill" id="pill"></div>
+          <button class="tab active" data-t="next">À venir</button>
+          <button class="tab" data-t="last">Résultats</button>
+        </div>
+        <div id="matchList"></div>
+        <p class="note">Données d'exemple — à relier au calendrier officiel (FFF / Scorenco).</p>
+      </div>
+      <div class="panel reveal-r">
+        <h3>Classement <small>R3 · exemple</small></h3>
+        <table class="table">
+          <thead><tr><th>#</th><th>Équipe</th><th>J</th><th>Pts</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Équipe A</td><td>6</td><td>15</td></tr>
+            <tr class="us"><td>2</td><td>AL Coataudon</td><td>6</td><td>14</td></tr>
+            <tr><td>3</td><td>Équipe B</td><td>6</td><td>12</td></tr>
+            <tr><td>4</td><td>Équipe C</td><td>6</td><td>10</td></tr>
+            <tr><td>5</td><td>Équipe D</td><td>6</td><td>9</td></tr>
+            <tr><td>6</td><td>Équipe E</td><td>6</td><td>7</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= TROPHÉE ================= -->
+<section class="section" style="padding-top:20px">
+  <div class="container">
+    <div class="trophy reveal">
+      <div>
+        <div class="eyebrow" style="color:#000"><span style="display:none"></span>Palmarès</div>
+        <h2>Champions<br>du Finistère</h2>
+        <p>En 2024, l'AL Coataudon remporte la Coupe du Finistère face à l'Étoile Saint-Laurent. Un titre qui récompense tout un club, ses joueurs, ses éducateurs et ses bénévoles.</p>
+        <a href="#actus" class="btn magnetic">Revivre l'aventure
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      </div>
+      <svg class="cup" viewBox="0 0 200 240" aria-hidden="true">
+        <defs><linearGradient id="gold" x1="0" x2="1"><stop offset="0" stop-color="#1a1a1a"/><stop offset=".5" stop-color="#3a3a3a"/><stop offset="1" stop-color="#0a0a0a"/></linearGradient></defs>
+        <path d="M50 20h100v50c0 35-22 60-50 60S50 105 50 70Z" fill="url(#gold)"/>
+        <path d="M50 35H25c0 30 15 45 30 48M150 35h25c0 30-15 45-30 48" fill="none" stroke="#111" stroke-width="10" stroke-linecap="round"/>
+        <rect x="90" y="128" width="20" height="40" fill="#151515"/>
+        <rect x="60" y="168" width="80" height="16" rx="3" fill="#1d1d1d"/>
+        <rect x="45" y="184" width="110" height="34" rx="6" fill="#0c0c0c"/>
+        <text x="100" y="207" text-anchor="middle" font-family="Bebas Neue" font-size="18" fill="#ff6a00">ALC · 2024</text>
+        <path d="M100 45l7 14 15 2-11 10 3 15-14-7-14 7 3-15-11-10 15-2Z" fill="#ff6a00"/>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ================= ACTUS ================= -->
+<section class="section" id="actus">
+  <div class="container">
+    <div class="section-head reveal">
+      <div><div class="eyebrow">Actualités</div><h2>La vie <span class="accent">du club</span></h2></div>
+      <a href="#" class="btn btn-ghost magnetic">Toutes les actus</a>
+    </div>
+    <div class="news">
+      <article class="news-card reveal">
+        <div class="thumb"><div class="th1"></div><span class="lbl">Palmarès</span>
+          <svg viewBox="0 0 400 250" aria-hidden="true"><circle cx="320" cy="60" r="90" fill="rgba(0,0,0,.25)"/><text x="30" y="215" font-family="Bebas Neue" font-size="90" fill="rgba(0,0,0,.35)">COUPE 29</text></svg></div>
+        <div class="body"><h3>Champions du Finistère !</h3><p>Victoire en finale de la Coupe du Finistère face à l'Étoile Saint-Laurent : retour sur une saison historique pour les Tango &amp; Noir.</p><span class="more">Lire l'article →</span></div>
+      </article>
+      <article class="news-card reveal">
+        <div class="thumb"><div class="th2"></div><span class="lbl">Stages</span>
+          <svg viewBox="0 0 400 250" aria-hidden="true"><g fill="none" stroke="rgba(255,106,0,.5)" stroke-width="3"><circle cx="200" cy="125" r="50"/><line x1="0" y1="125" x2="400" y2="125"/></g><circle cx="200" cy="125" r="10" fill="#ff6a00"/></svg></div>
+        <div class="body"><h3>Stages d'automne</h3><p>Séances collectives, moments futsal et sorties : les vacances se passent à Kerlaurent.</p><span class="more">S'inscrire →</span></div>
+      </article>
+      <article class="news-card reveal">
+        <div class="thumb"><div class="th3"></div><span class="lbl">Boutique</span></div>
+        <div class="body"><h3>Nouvelle collection</h3><p>Les équipements officiels Adidas du club sont disponibles à tarifs préférentiels pour les licenciés.</p><span class="more">Voir la boutique →</span></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ================= BOUTIQUE ================= -->
+<section class="section" id="boutique" style="padding-top:40px">
+  <div class="container">
+    <div class="section-head reveal">
+      <div><div class="eyebrow">Boutique officielle</div><h2>Portez les <span class="accent">couleurs</span></h2></div>
+      <p>Équipements officiels Adidas aux tarifs préférentiels réservés aux licenciés du club.</p>
+    </div>
+    <div class="shop">
+      <div class="product reveal"><div class="pic"><svg viewBox="0 0 100 100"><path d="M30 15 20 20 8 35l12 10 6-5v45h48V40l6 5 12-10-12-15-10-5c-3 7-10 10-20 10s-17-3-20-10Z" fill="#ff6a00"/><path d="M40 15c2 5 5 7 10 7s8-2 10-7" fill="none" stroke="#000" stroke-width="3"/><text x="50" y="62" text-anchor="middle" font-family="Bebas Neue" font-size="16" fill="#000">ALC</text></svg></div><b>Maillot domicile</b><small>Tango · Adidas</small></div>
+      <div class="product reveal"><div class="pic"><svg viewBox="0 0 100 100"><path d="M30 15 20 20 8 35l12 10 6-5v45h48V40l6 5 12-10-12-15-10-5c-3 7-10 10-20 10s-17-3-20-10Z" fill="#111" stroke="#ff6a00" stroke-width="2"/><text x="50" y="62" text-anchor="middle" font-family="Bebas Neue" font-size="16" fill="#ff6a00">ALC</text></svg></div><b>Maillot extérieur</b><small>Noir · Adidas</small></div>
+      <div class="product reveal"><div class="pic"><svg viewBox="0 0 100 100"><path d="M28 12h44l14 14-10 8v54H24V34l-10-8Z" fill="#1a1a1a" stroke="#ff6a00" stroke-width="2"/><path d="M50 12v76" stroke="#ff6a00" stroke-width="2"/><path d="M40 12q10 10 20 0" fill="none" stroke="#ff6a00" stroke-width="2"/></svg></div><b>Veste survêtement</b><small>Entraînement</small></div>
+      <div class="product reveal"><div class="pic"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="34" fill="#f4f4f4"/><path d="M50 30l12 9-5 14H43l-5-14Z" fill="#111"/><path d="M50 16v14M62 39l15-6M57 53l9 13M43 53l-9 13M38 39l-15-6" stroke="#111" stroke-width="2"/></svg></div><b>Ballon officiel</b><small>Taille 4 &amp; 5</small></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PARTENAIRES ================= -->
+<section class="section" style="padding-top:20px">
+  <div class="container">
+    <div class="section-head reveal" style="margin-bottom:30px">
+      <div><div class="eyebrow">Partenaires</div><h2>Ils nous <span class="accent">soutiennent</span></h2></div>
+    </div>
+  </div>
+  <div class="partners reveal">
+    <div class="partners-track">
+      <div class="partner">Partenaire 1</div><div class="partner">Partenaire 2</div><div class="partner">Partenaire 3</div><div class="partner">Partenaire 4</div><div class="partner">Partenaire 5</div><div class="partner">Partenaire 6</div><div class="partner">Votre logo ici</div>
+      <div class="partner">Partenaire 1</div><div class="partner">Partenaire 2</div><div class="partner">Partenaire 3</div><div class="partner">Partenaire 4</div><div class="partner">Partenaire 5</div><div class="partner">Partenaire 6</div><div class="partner">Votre logo ici</div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CONTACT ================= -->
+<section class="section" id="contact">
+  <div class="container">
+    <div class="section-head reveal">
+      <div><div class="eyebrow">Contact</div><h2>Une <span class="accent">question ?</span></h2></div>
+      <p>Inscription, stage, partenariat ou simple curiosité : écrivez-nous, un membre du bureau vous répondra.</p>
+    </div>
+    <div class="contact-grid">
+      <div class="reveal-l">
+        <div class="info-list">
+          <div class="info"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s7-7.5 7-13a7 7 0 1 0-14 0c0 5.5 7 13 7 13Z"/><circle cx="12" cy="9" r="2.5"/></svg></div><div><small>Stade</small><b>235 chemin de Kerlaurent, 29490 Guipavas</b></div></div>
+          <div class="info"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></div><div><small>Entraînements</small><b>En semaine en soirée · matchs le week-end</b></div></div>
+          <div class="info"><div class="ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.9 2H22l-7.5 8.6L23 22h-6.8l-5.3-6.9L4.8 22H1.7l8-9.2L1 2h7l4.8 6.3ZM17.7 20h1.7L6.4 3.9H4.6Z"/></svg></div><div><small>Réseaux</small><b>@alcfoot</b></div></div>
+        </div>
+        <div class="map"><iframe title="Stade de Kerlaurent" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=-4.43%2C48.42%2C-4.39%2C48.44&amp;layer=mapnik"></iframe></div>
+      </div>
+      <form class="reveal-r" id="form" novalidate>
+        <div class="field"><input id="nom" placeholder=" " required><label for="nom">Nom &amp; prénom</label></div>
+        <div class="field"><input id="mail" type="email" placeholder=" " required><label for="mail">Adresse e-mail</label></div>
+        <div class="field"><select id="sujet" aria-label="Sujet"><option>Inscription / licence</option><option>Stages</option><option>Boutique</option><option>Partenariat</option><option>Autre</option></select></div>
+        <div class="field"><textarea id="msg" rows="6" placeholder=" " required></textarea><label for="msg">Votre message</label></div>
+        <button class="btn btn-primary magnetic" type="submit" style="justify-self:start">Envoyer le message
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </form>
+    </div>
+  </div>
+</section>
+
+<!-- ================= FOOTER ================= -->
+<footer>
+  <div class="container">
+    <div class="foot-big">TANGO &amp; NOIR</div>
+    <div class="foot-grid">
+      <div>
+        <a href="#accueil" class="logo"><span class="logo-txt"><b>AL Coataudon Foot</b><small>Depuis 1966</small></span></a>
+        <p style="color:#999;font-size:.9rem;margin-top:14px;max-width:320px">Plaisir, progression et respect. Le club de football de Coataudon, à Guipavas (Finistère).</p>
+        <div class="socials">
+          <a href="https://x.com/alcfoot" target="_blank" rel="noopener" aria-label="X"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.9 2H22l-7.5 8.6L23 22h-6.8l-5.3-6.9L4.8 22H1.7l8-9.2L1 2h7l4.8 6.3ZM17.7 20h1.7L6.4 3.9H4.6Z"/></svg></a>
+          <a href="https://fr.linkedin.com/company/coataudonfoot" target="_blank" rel="noopener" aria-label="LinkedIn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9h4v12H3Zm7 0h3.8v1.7h.1c.5-1 1.8-2 3.8-2 4 0 4.8 2.6 4.8 6V21h-4v-5.6c0-1.3 0-3-1.9-3s-2.2 1.5-2.2 3V21h-4Z"/></svg></a>
+        </div>
+      </div>
+      <div><h5>Club</h5><ul><li><a href="#club">Histoire</a></li><li><a href="#club">Valeurs</a></li><li><a href="#contact">Le bureau</a></li><li><a href="#contact">Devenir bénévole</a></li></ul></div>
+      <div><h5>Équipes</h5><ul><li><a href="#equipes">École de foot</a></li><li><a href="#equipes">Jeunes</a></li><li><a href="#equipes">Seniors</a></li><li><a href="#equipes">Féminines</a></li></ul></div>
+      <div><h5>Infos</h5><ul><li><a href="#matchs">Calendrier</a></li><li><a href="#boutique">Boutique</a></li><li><a href="#actus">Stages</a></li><li><a href="#contact">Contact</a></li></ul></div>
+    </div>
+    <div class="copy"><span>© <span id="yr"></span> AL Coataudon Foot — Tous droits réservés</span><span>235 chemin de Kerlaurent · 29490 Guipavas</span></div>
+  </div>
+</footer>
+
+<button id="top" aria-label="Revenir en haut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+<div class="toast" id="toast">✓ Message envoyé — merci !</div>
+
+<script>
+(() => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = (s, c = document) => c.querySelector(s);
+  const $$ = (s, c = document) => [...c.querySelectorAll(s)];
+
+  /* --- Header, progression, bouton haut --- */
+  const header = $('#header'), prog = $('#progress'), top = $('#top');
+  const onScroll = () => {
+    const y = scrollY, h = document.documentElement.scrollHeight - innerHeight;
+    header.classList.toggle('scrolled', y > 40);
+    prog.style.width = (h > 0 ? y / h * 100 : 0) + '%';
+    top.classList.toggle('show', y > 700);
+  };
+  addEventListener('scroll', onScroll, { passive: true }); onScroll();
+  top.onclick = () => scrollTo({ top: 0, behavior: 'smooth' });
+
+  /* --- Menu mobile --- */
+  const burger = $('#burger'), menu = $('#menu');
+  burger.onclick = () => { burger.classList.toggle('open'); menu.classList.toggle('open'); };
+  $$('#menu a').forEach(a => a.onclick = () => { burger.classList.remove('open'); menu.classList.remove('open'); });
+
+  /* --- Lien actif selon la section --- */
+  const links = $$('#menu a');
+  const spy = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) links.forEach(l => l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id));
+  }), { rootMargin: '-45% 0px -50% 0px' });
+  $$('section[id]').forEach(s => spy.observe(s));
+
+  /* --- Apparition au scroll (avec décalage en cascade) --- */
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    const sib = $$('.reveal,.reveal-l,.reveal-r', e.target.parentElement);
+    e.target.style.transitionDelay = Math.min(sib.indexOf(e.target), 6) * 80 + 'ms';
+    e.target.classList.add('in'); io.unobserve(e.target);
+  }), { threshold: .15 });
+  $$('.reveal,.reveal-l,.reveal-r').forEach(el => io.observe(el));
+
+  /* --- Compteurs animés --- */
+  const cio = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    const el = e.target, to = +el.dataset.to, from = +(el.dataset.from || 0), t0 = performance.now(), d = 2000;
+    const step = t => { const p = Math.min((t - t0) / d, 1), k = 1 - Math.pow(1 - p, 4);
+      el.textContent = Math.round(from + (to - from) * k); if (p < 1) requestAnimationFrame(step); };
+    if (!reduce) requestAnimationFrame(step);
+    cio.unobserve(el);
+  }), { threshold: .6 });
+  $$('.count').forEach(c => cio.observe(c));
+
+  /* --- Filtre des équipes --- */
+  $$('.filter').forEach(b => b.onclick = () => {
+    $$('.filter').forEach(x => x.classList.toggle('active', x === b));
+    const f = b.dataset.f;
+    $$('#teams .team-card').forEach((c, i) => {
+      const show = f === 'all' || c.dataset.c === f;
+      c.classList.toggle('hide', !show);
+      if (show && !reduce) c.animate([{ opacity: 0, transform: 'translateY(20px) scale(.97)' }, { opacity: 1, transform: 'none' }],
+        { duration: 500, delay: i * 40, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' });
+    });
+  });
+
+  /* --- Cartes : halo + inclinaison 3D --- */
+  $$('.team-card').forEach(c => {
+    c.addEventListener('pointermove', e => {
+      const r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      c.style.setProperty('--mx', x + 'px'); c.style.setProperty('--my', y + 'px');
+      if (!reduce) c.style.transform = `perspective(800px) rotateX(${(y / r.height - .5) * -8}deg) rotateY(${(x / r.width - .5) * 8}deg) translateY(-4px)`;
+    });
+    c.addEventListener('pointerleave', () => c.style.transform = '');
+  });
+
+  /* --- Boutons magnétiques --- */
+  if (!reduce && matchMedia('(pointer:fine)').matches) $$('.magnetic').forEach(b => {
+    b.addEventListener('pointermove', e => { const r = b.getBoundingClientRect();
+      b.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * .25}px,${(e.clientY - r.top - r.height / 2) * .35}px)`; });
+    b.addEventListener('pointerleave', () => b.style.transform = '');
+  });
+
+  /* --- Halo qui suit la souris --- */
+  const glow = $('#glow');
+  if (matchMedia('(pointer:fine)').matches) addEventListener('pointermove', e => { glow.style.left = e.clientX + 'px'; glow.style.top = e.clientY + 'px'; });
+  else glow.style.display = 'none';
+
+  /* --- Compte à rebours vers le prochain dimanche 15h --- */
+  const next = new Date(); next.setDate(next.getDate() + ((7 - next.getDay()) % 7 || 7)); next.setHours(15, 0, 0, 0);
+  const cd = $$('#countdown b'), pad = n => String(n).padStart(2, '0');
+  const tick = () => { let s = Math.max(0, (next - Date.now()) / 1000 | 0);
+    const v = [s / 86400 | 0, (s % 86400) / 3600 | 0, (s % 3600) / 60 | 0, s % 60];
+    cd.forEach((b, i) => { const t = pad(v[i]); if (b.textContent !== t) b.textContent = t; }); };
+  tick(); setInterval(tick, 1000);
+
+  /* --- Matchs (données d'exemple) --- */
+  const fmt = d => ({ j: d.getDate(), m: d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '') });
+  const day = n => { const d = new Date(next); d.setDate(d.getDate() + n); return d; };
+  const data = {
+    next: [
+      [day(0), 'AL Coataudon — Adversaire', 'Seniors M1 · Régional 3', '15:00'],
+      [day(0), 'Adversaire — AL Coataudon F1', 'Seniors F1 · District 1', '13:00'],
+      [day(6), 'AL Coataudon U18 — Adversaire', 'U18 · Championnat', '15:30'],
+      [day(7), 'Adversaire — AL Coataudon', 'Seniors M1 · Régional 3', '15:00']
+    ],
+    last: [
+      [day(-7), 'AL Coataudon 2 – 1 Adversaire', 'Seniors M1 · Régional 3', 'V'],
+      [day(-7), 'AL Coataudon F1 3 – 0 Adversaire', 'Seniors F1 · District 1', 'V'],
+      [day(-14), 'Adversaire 1 – 1 AL Coataudon', 'Seniors M1 · Régional 3', 'N'],
+      [day(-14), 'AL Coataudon U15 4 – 2 Adversaire', 'U15 · Championnat', 'V']
+    ]
+  };
+  const list = $('#matchList');
+  const render = k => { list.innerHTML = data[k].map(([d, t, c, s], i) => { const f = fmt(d);
+    const score = k === 'next' ? `<span class="score time">${s}</span>` : `<span class="score ${s === 'V' ? 'w' : ''}">${s}</span>`;
+    return `<div class="match" style="animation-delay:${i * 70}ms"><div class="date"><b>${f.j}</b><small>${f.m}</small></div><div class="teams-l">${t}<small>${c}</small></div>${score}</div>`; }).join(''); };
+  const pill = $('#pill');
+  const movePill = b => { pill.style.left = b.offsetLeft + 'px'; pill.style.width = b.offsetWidth + 'px'; };
+  $$('.tab').forEach(b => b.onclick = () => { $$('.tab').forEach(x => x.classList.toggle('active', x === b)); movePill(b); render(b.dataset.t); });
+  render('next'); requestAnimationFrame(() => movePill($('.tab.active'))); addEventListener('resize', () => movePill($('.tab.active')));
+
+  /* --- Formulaire --- */
+  $('#form').onsubmit = e => { e.preventDefault(); const f = e.target;
+    if (!f.checkValidity()) { $$('[required]', f).forEach(i => { if (!i.checkValidity()) i.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: 'translateX(0)' }], { duration: 300 }); }); return; }
+    const t = $('#toast'); t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 3000); f.reset(); };
+
+  $('#yr').textContent = new Date().getFullYear();
+
+  /* --- Hero : terrain en perspective + ballon + particules orange --- */
+  const cv = $('#pitch'), ctx = cv.getContext('2d');
+  let W, H, dpr, parts = [], mx = .5, my = .5;
+  const resize = () => { dpr = Math.min(devicePixelRatio || 1, 2); W = cv.offsetWidth; H = cv.offsetHeight;
+    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    parts = Array.from({ length: Math.min(90, W / 14 | 0) }, () => ({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 2 + .4, v: Math.random() * .4 + .1, a: Math.random() * Math.PI * 2 })); };
+  addEventListener('resize', resize); resize();
+  $('.hero').addEventListener('pointermove', e => { mx = e.clientX / W; my = e.clientY / H; });
+  let ball = { x: W * .2, y: H * .7, vx: 2.2, vy: -1.4, rot: 0 }, sx = .5, sy = .5;
+  const proj = (u, v, ox) => { // u ∈ [-1,1] largeur, v ∈ [0,1] profondeur
+    const hz = H * .38, s = 1 / (1 + v * 3.2); return [W / 2 + ox + u * W * .9 * s, hz + (H - hz) * s * 1.05]; };
+  const line = (pts, ox) => { ctx.beginPath(); pts.forEach(([u, v], i) => { const [x, y] = proj(u, v, ox); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke(); };
+  const frame = t => {
+    sx += (mx - sx) * .04; sy += (my - sy) * .04;
+    ctx.clearRect(0, 0, W, H);
+    const ox = (sx - .5) * -60;
+    // bandes de pelouse
+    for (let i = 0; i < 12; i++) { const v0 = i / 12, v1 = (i + 1) / 12;
+      const a = proj(-1.3, v0, ox), b = proj(1.3, v0, ox), c = proj(1.3, v1, ox), d = proj(-1.3, v1, ox);
+      ctx.fillStyle = i % 2 ? 'rgba(255,255,255,.015)' : 'rgba(255,106,0,.025)';
+      ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.lineTo(...c); ctx.lineTo(...d); ctx.fill(); }
+    // lignes du terrain
+    ctx.strokeStyle = 'rgba(255,140,40,.28)'; ctx.lineWidth = 1.5;
+    line([[-1, 0], [1, 0], [1, 1], [-1, 1], [-1, 0]], ox);
+    line([[-1, .5], [1, .5]], ox);
+    const circ = []; for (let k = 0; k <= 40; k++) { const a = k / 40 * Math.PI * 2; circ.push([Math.cos(a) * .2, .5 + Math.sin(a) * .09]); } line(circ, ox);
+    line([[-.45, 0], [-.45, .16], [.45, .16], [.45, 0]], ox);
+    line([[-.45, 1], [-.45, .84], [.45, .84], [.45, 1]], ox);
+    // particules
+    parts.forEach(p => { if (!reduce) { p.y -= p.v; p.x += Math.sin(t / 1500 + p.a) * .3; } if (p.y < -5) { p.y = H + 5; p.x = Math.random() * W; }
+      ctx.fillStyle = `rgba(255,${120 + (p.r * 30 | 0)},30,${.15 + p.r * .2})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); });
+    // ballon rebondissant
+    if (!reduce) { ball.x += ball.vx; ball.y += ball.vy; ball.rot += ball.vx * .05;
+      if (ball.x < 40 || ball.x > W - 40) ball.vx *= -1; if (ball.y < H * .45 || ball.y > H - 60) ball.vy *= -1; }
+    const R = 10 + (ball.y / H) * 18;
+    ctx.save(); ctx.translate(ball.x + ox * .3, ball.y);
+    ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.ellipse(0, R * 1.1, R, R * .3, 0, 0, 7); ctx.fill();
+    ctx.rotate(ball.rot); ctx.shadowColor = '#ff6a00'; ctx.shadowBlur = 25;
+    ctx.fillStyle = '#f2f2f2'; ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.fillStyle = '#111'; ctx.beginPath();
+    for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 - Math.PI / 2; ctx.lineTo(Math.cos(a) * R * .38, Math.sin(a) * R * .38); } ctx.fill();
+    ctx.restore();
+    // traînée
+    ctx.strokeStyle = 'rgba(255,106,0,.25)'; ctx.lineWidth = 2; ctx.beginPath();
+    ctx.moveTo(ball.x + ox * .3, ball.y); ctx.lineTo(ball.x + ox * .3 - ball.vx * 18, ball.y - ball.vy * 18); ctx.stroke();
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
